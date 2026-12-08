@@ -206,7 +206,15 @@ function UserModal({ user, onClose, onSaved, specialties, groups }) {
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">{t('auth.group')}</label>
                 <select
                   value={form.group_id}
-                  onChange={(e) => setForm({ ...form, group_id: e.target.value })}
+                  onChange={(e) => {
+                    const gid = e.target.value;
+                    const grp = groups.find(g => String(g.id) === String(gid));
+                    setForm(prev => ({
+                      ...prev,
+                      group_id: gid,
+                      specialty_id: grp?.specialty_id ? String(grp.specialty_id) : prev.specialty_id,
+                    }));
+                  }}
                   className="block w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all text-xs bg-slate-50 focus:bg-white font-medium"
                 >
                   <option value="">{t('ui_select')}</option>

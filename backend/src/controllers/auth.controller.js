@@ -49,6 +49,16 @@ const register = async (req, res) => {
   }
 };
 
+const USER_INCLUDE = [
+  { model: Specialty,    as: 'specialty', attributes: ['id', 'name', 'name_uz', 'name_ru', 'name_en', 'code', 'icon', 'student_role'] },
+  {
+    model: StudentGroup,
+    as: 'group',
+    attributes: ['id', 'name', 'specialty_id'],
+    include: [{ model: User, as: 'teachers', attributes: ['id', 'full_name', 'email'], through: { attributes: [] } }],
+  },
+];
+
 // POST /api/auth/login
 const login = async (req, res) => {
   try {
@@ -56,11 +66,8 @@ const login = async (req, res) => {
     if (!email || !password) return res.status(400).json({ error: 'Email va parol majburiy' });
 
     const user = await User.findOne({
-      where: { email },
-      include: [
-        { model: Specialty,    as: 'specialty', attributes: ['id', 'name', 'name_uz', 'name_ru', 'name_en', 'code', 'icon', 'student_role'] },
-        { model: StudentGroup, as: 'group',     attributes: ['id', 'name'] },
-      ],
+      where: { email: String(email).trim().toLowerCase() },
+      include: USER_INCLUDE,
     });
     if (!user) return res.status(401).json({ error: 'Email yoki parol noto\'g\'ri' });
 
@@ -86,10 +93,7 @@ const getMe = async (req, res) => {
   try {
     const user = await User.findByPk(req.user.id, {
       attributes: { exclude: ['password_hash'] },
-      include: [
-        { model: Specialty,    as: 'specialty', attributes: ['id', 'name', 'name_uz', 'name_ru', 'name_en', 'code', 'icon', 'student_role'] },
-        { model: StudentGroup, as: 'group',     attributes: ['id', 'name'] },
-      ],
+      include: USER_INCLUDE,
     });
     res.json(user);
   } catch (err) {
@@ -115,7 +119,8 @@ const updateProfile = async (req, res) => {
 
     // Yo'nalish/guruh — faqat talabalar uchun; mosligini enrollment servisi tekshiradi
     let specialtyChanged = false;
-    if (user.role === 'student' && (specialty_id !== undefined || group_id !== undefined)) {
+    const isStudentLike = user.role === 'student' || user.role === 'student_all';
+    if (isStudentLike && (specialty_id !== undefined || group_id !== undefined)) {
       const enroll = await resolveEnrollment({ specialty_id, group_id }, { specialty_id: user.specialty_id, group_id: user.group_id }, { actor: 'student' });
       if (!enroll.ok) return res.status(400).json({ error: enroll.error });
       user.specialty_id = enroll.updates.specialty_id;
@@ -127,10 +132,7 @@ const updateProfile = async (req, res) => {
 
     const updatedUser = await User.findByPk(user.id, {
       attributes: { exclude: ['password_hash'] },
-      include: [
-        { model: Specialty,    as: 'specialty', attributes: ['id', 'name', 'name_uz', 'name_ru', 'name_en', 'code', 'icon', 'student_role'] },
-        { model: StudentGroup, as: 'group',     attributes: ['id', 'name'] },
-      ],
+      include: USER_INCLUDE,
     });
 
     res.json({ message: 'Profil muvaffaqiyatli yangilandi', user: updatedUser, specialty_changed: specialtyChanged });

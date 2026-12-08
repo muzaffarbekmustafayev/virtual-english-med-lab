@@ -17,18 +17,22 @@ const ModuleResult = require('./ModuleResult');
 // ── Associations (Foreign Key relationships) ─────────────────
 
 // User ↔ Specialty / Group
-User.belongsTo(Specialty,    { foreignKey: 'specialty_id', as: 'specialty' });
-User.belongsTo(StudentGroup, { foreignKey: 'group_id',     as: 'group'     });
-Specialty.hasMany(User,      { foreignKey: 'specialty_id'                  });
+User.belongsTo(Specialty,    { foreignKey: 'specialty_id', as: 'specialty', onDelete: 'SET NULL' });
+User.belongsTo(StudentGroup, { foreignKey: 'group_id',     as: 'group',     onDelete: 'SET NULL' });
+Specialty.hasMany(User,      { foreignKey: 'specialty_id', as: 'users'     });
 StudentGroup.hasMany(User,   { foreignKey: 'group_id',     as: 'students'  });
 
 // StudentGroup ↔ Specialty
-StudentGroup.belongsTo(Specialty, { foreignKey: 'specialty_id', as: 'specialty' });
+StudentGroup.belongsTo(Specialty, { foreignKey: 'specialty_id', as: 'specialty', onDelete: 'SET NULL' });
 Specialty.hasMany(StudentGroup,   { foreignKey: 'specialty_id', as: 'groups'    });
 
-// TeacherGroup (pivot)
-User.belongsToMany(StudentGroup, { through: TeacherGroup, foreignKey: 'teacher_id', as: 'teacherGroups' });
-StudentGroup.belongsToMany(User, { through: TeacherGroup, foreignKey: 'group_id',   as: 'teachers'      });
+// TeacherGroup (pivot + direct links)
+User.belongsToMany(StudentGroup, { through: TeacherGroup, foreignKey: 'teacher_id', otherKey: 'group_id',   as: 'teacherGroups', onDelete: 'CASCADE' });
+StudentGroup.belongsToMany(User, { through: TeacherGroup, foreignKey: 'group_id',   otherKey: 'teacher_id', as: 'teachers',      onDelete: 'CASCADE' });
+TeacherGroup.belongsTo(User,         { foreignKey: 'teacher_id', as: 'teacher', onDelete: 'CASCADE' });
+TeacherGroup.belongsTo(StudentGroup, { foreignKey: 'group_id',   as: 'group',   onDelete: 'CASCADE' });
+User.hasMany(TeacherGroup,           { foreignKey: 'teacher_id', as: 'teacherGroupLinks' });
+StudentGroup.hasMany(TeacherGroup,   { foreignKey: 'group_id',   as: 'teacherLinks'      });
 
 // Module ↔ Specialty
 Module.belongsTo(Specialty, { foreignKey: 'specialty_id', as: 'specialty' });

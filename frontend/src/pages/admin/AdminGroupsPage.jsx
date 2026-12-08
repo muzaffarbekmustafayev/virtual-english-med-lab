@@ -175,7 +175,11 @@ export default function AdminGroupsPage() {
   const assignStudent = async () => {
     if (!selectedStudentId || !selectedGroupId) return;
     try {
-      await api.post('/admin/student-groups', { student_id: parseInt(selectedStudentId), group_id: selectedGroupId, specialty_id: selectedSpecId });
+      await api.post('/admin/student-groups', {
+        student_id: parseInt(selectedStudentId),
+        group_id: selectedGroupId,
+        ...(activeGroup?.specialty_id ? { specialty_id: activeGroup.specialty_id } : {}),
+      });
       toast.success(t('common.success'));
       setShowAddStudent(false);
       setSelectedStudentId('');

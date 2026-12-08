@@ -343,8 +343,12 @@ const createUser = async (req, res) => {
 
     const targetGroupIds = teacher_group_ids || group_ids;
     if (userRole === 'teacher' && Array.isArray(targetGroupIds) && targetGroupIds.length > 0) {
-      const records = targetGroupIds.map((gid) => ({ teacher_id: user.id, group_id: parseInt(gid) }));
-      await TeacherGroup.bulkCreate(records);
+      const uniqueIds = [...new Set(targetGroupIds.map((gid) => parseInt(gid, 10)).filter((n) => !Number.isNaN(n)))];
+      if (uniqueIds.length > 0) {
+        const validGroups = await StudentGroup.findAll({ where: { id: { [Op.in]: uniqueIds } }, attributes: ['id'] });
+        const records = validGroups.map((g) => ({ teacher_id: user.id, group_id: g.id }));
+        if (records.length > 0) await TeacherGroup.bulkCreate(records, { ignoreDuplicates: true });
+      }
     }
 
     const created = await User.findByPk(user.id, {
@@ -403,11 +407,15 @@ const updateUser = async (req, res) => {
     await user.update(updates);
 
     const targetGroupIds = teacher_group_ids !== undefined ? teacher_group_ids : group_ids;
-    if (nextRole === 'teacher' && Array.isArray(targetGroupIds)) {
+    if (nextRole !== 'teacher') {
       await TeacherGroup.destroy({ where: { teacher_id: user.id } });
-      if (targetGroupIds.length > 0) {
-        const records = targetGroupIds.map((gid) => ({ teacher_id: user.id, group_id: parseInt(gid) }));
-        await TeacherGroup.bulkCreate(records);
+    } else if (Array.isArray(targetGroupIds)) {
+      await TeacherGroup.destroy({ where: { teacher_id: user.id } });
+      const uniqueIds = [...new Set(targetGroupIds.map((gid) => parseInt(gid, 10)).filter((n) => !Number.isNaN(n)))];
+      if (uniqueIds.length > 0) {
+        const validGroups = await StudentGroup.findAll({ where: { id: { [Op.in]: uniqueIds } }, attributes: ['id'] });
+        const records = validGroups.map((g) => ({ teacher_id: user.id, group_id: g.id }));
+        if (records.length > 0) await TeacherGroup.bulkCreate(records, { ignoreDuplicates: true });
       }
     }
 
@@ -440,6 +448,7 @@ const deleteUser = async (req, res) => {
     }
     const user = await User.findByPk(req.params.id);
     if (!user) return res.status(404).json({ error: 'Foydalanuvchi topilmadi' });
+    await TeacherGroup.destroy({ where: { teacher_id: user.id } });
     await user.destroy();
     res.json({ message: 'O\'chirildi' });
   } catch (err) {
@@ -533,7 +542,11 @@ const createGroup = async (req, res) => {
 };
 const deleteGroup = async (req, res) => {
   try {
-    await StudentGroup.destroy({ where: { id: req.params.id } });
+    const g = await StudentGroup.findByPk(req.params.id);
+    if (!g) return res.status(404).json({ error: 'Guruh topilmadi' });
+    await User.update({ group_id: null }, { where: { group_id: g.id } });
+    await TeacherGroup.destroy({ where: { group_id: g.id } });
+    await g.destroy();
     res.json({ message: 'O\'chirildi' });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -557,9 +570,17 @@ const assignTeacherGroup = async (req, res) => {
   try {
     const { teacher_id, group_id } = req.body;
     if (!teacher_id || !group_id) return res.status(400).json({ error: 'teacher_id va group_id majburiy' });
-    const existing = await TeacherGroup.findOne({ where: { teacher_id, group_id } });
+
+    const [teacher, group] = await Promise.all([
+      User.findOne({ where: { id: teacher_id, role: 'teacher' }, attributes: ['id'] }),
+      StudentGroup.findByPk(group_id, { attributes: ['id'] }),
+    ]);
+    if (!teacher) return res.status(404).json({ error: "O'qituvchi topilmadi" });
+    if (!group) return res.status(404).json({ error: 'Guruh topilmadi' });
+
+    const existing = await TeacherGroup.findOne({ where: { teacher_id: teacher.id, group_id: group.id } });
     if (existing) return res.status(400).json({ error: 'Allaqachon biriktirilgan' });
-    const tg = await TeacherGroup.create({ teacher_id, group_id });
+    const tg = await TeacherGroup.create({ teacher_id: teacher.id, group_id: group.id });
     res.status(201).json(tg);
   } catch (err) {
     res.status(500).json({ error: err.message });
