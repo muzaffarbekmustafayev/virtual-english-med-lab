@@ -2,6 +2,7 @@ const { GoogleGenAI } = require('@google/genai');
 const { PASS_THRESHOLD } = require('../config/features');
 
 const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
 
 // ═══════════════════════════════════════════════════════════════
 // 1. VIRTUAL BEMOR CHAT — talaba shifokor, AI bemor rolida
@@ -103,7 +104,7 @@ async function getPatientReply(dynamicScenario, history, studentMessage) {
     const contents = formatGeminiContents(history, { text: studentMessage });
 
     const result = await client.models.generateContent({
-      model: 'gemini-2.5-flash',
+      model: GEMINI_MODEL,
       contents,
       config: {
         systemInstruction,
@@ -140,7 +141,7 @@ async function getPatientReplyStream(dynamicScenario, history, studentMessage, o
     const contents = formatGeminiContents(history, { text: studentMessage });
 
     const streamResult = await client.models.generateContentStream({
-      model: 'gemini-2.5-flash',
+      model: GEMINI_MODEL,
       contents,
       config: {
         systemInstruction,
@@ -206,7 +207,7 @@ Output strictly in valid JSON format with keys 'transcript' and 'reply'.
     const contents = formatGeminiContents(history, userAudioParts);
 
     const result = await client.models.generateContent({
-      model: 'gemini-2.5-flash',
+      model: GEMINI_MODEL,
       contents,
       config: {
         systemInstruction: audioSystemPrompt,
@@ -349,7 +350,7 @@ Return ONLY valid JSON. No markdown, no extra text.
 
   try {
     const result = await client.models.generateContent({
-      model: 'gemini-2.5-flash',
+      model: GEMINI_MODEL,
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       config: { temperature: 0.7, maxOutputTokens: 1200, responseMimeType: 'application/json' },
     });
@@ -444,7 +445,7 @@ No markdown outside the JSON, return purely the JSON object.
 
   try {
     const response = await client.models.generateContent({
-      model: 'gemini-2.5-flash',
+      model: GEMINI_MODEL,
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       config: { temperature: 0.2, responseMimeType: 'application/json' },
     });
@@ -594,7 +595,7 @@ Return ONLY valid JSON.
 
   try {
     const response = await client.models.generateContent({
-      model: 'gemini-2.5-flash',
+      model: GEMINI_MODEL,
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       config: { 
         temperature: 0.1, 
