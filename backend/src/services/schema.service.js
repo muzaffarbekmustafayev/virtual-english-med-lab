@@ -51,6 +51,14 @@ async function ensureColumns({ checkOnly = false, log = () => {} } = {}) {
     // Already updated or dialect issue
   }
 
+  // Ensure ENUM attempt_type in conversations table includes 'practice'
+  try {
+    await sequelize.query("ALTER TABLE conversations MODIFY COLUMN attempt_type ENUM('first_attempt', 'retry', 'final_challenge', 'practice') NOT NULL DEFAULT 'first_attempt';");
+    log("   + conversations.attempt_type ENUM yangilandi");
+  } catch (convEnumErr) {
+    // Already updated or dialect issue
+  }
+
   return count;
 }
 

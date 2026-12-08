@@ -5,7 +5,7 @@ const Conversation = sequelize.define('Conversation', {
   id:                  { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
   student_id:          { type: DataTypes.INTEGER, allowNull: false },
   module_id:           { type: DataTypes.INTEGER, allowNull: false },
-  attempt_type:        { type: DataTypes.ENUM('first_attempt', 'retry', 'final_challenge'), allowNull: false },
+  attempt_type:        { type: DataTypes.ENUM('first_attempt', 'retry', 'final_challenge', 'practice'), allowNull: false, defaultValue: 'first_attempt' },
   status:              { type: DataTypes.ENUM('active', 'completed'), defaultValue: 'active' },
   grammar_score:       { type: DataTypes.INTEGER, defaultValue: 0 },
   vocabulary_score:    { type: DataTypes.INTEGER, defaultValue: 0 },
