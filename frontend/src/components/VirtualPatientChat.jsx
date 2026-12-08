@@ -952,20 +952,20 @@ export default function VirtualPatientChat({
 
             {/* Bemor / suhbatdosh haqida qisqacha (tashxis ko'rsatilmaydi) */}
             {(currentTheme.patient || currentTheme.setting) && (
-              <div className="flex flex-wrap items-center justify-center gap-2 mb-4 text-[11px] font-bold">
+              <div className="flex flex-wrap items-center justify-center gap-2 mb-4 text-[11px] font-semibold">
                 {currentTheme.patient?.name && (
-                  <span className="px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
-                    👤 {currentTheme.patient.name}{currentTheme.patient.age ? `, ${currentTheme.patient.age}` : ''}{currentTheme.patient.gender ? ` · ${currentTheme.patient.gender}` : ''}
+                  <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                    {currentTheme.patient.name}{currentTheme.patient.age ? `, ${currentTheme.patient.age}` : ''}{currentTheme.patient.gender ? ` · ${currentTheme.patient.gender}` : ''}
                   </span>
                 )}
                 {currentTheme.setting && (
-                  <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    🏥 {currentTheme.setting}
+                  <span className="px-3 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200">
+                    {currentTheme.setting}
                   </span>
                 )}
                 {currentTheme.duration && (
-                  <span className="px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
-                    ⏱ {currentTheme.duration}
+                  <span className="px-3 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                    {currentTheme.duration}
                   </span>
                 )}
               </div>
@@ -974,8 +974,8 @@ export default function VirtualPatientChat({
             {/* Quick module symptoms pill list */}
             <div className="flex flex-wrap items-center justify-center gap-2 mb-8">
               {currentTheme.symptoms.map((s, idx) => (
-                <span key={idx} className="text-xs px-3 py-1 rounded-full font-bold bg-white text-slate-700 border border-slate-200 shadow-2xs">
-                  • {s}
+                <span key={idx} className="text-xs px-3 py-1 rounded-full font-semibold bg-white text-slate-700 border border-slate-200">
+                  {s}
                 </span>
               ))}
             </div>
@@ -984,17 +984,17 @@ export default function VirtualPatientChat({
             <div className="flex flex-wrap items-center justify-center gap-3 w-full">
               <button
                 onClick={() => startCall('audio')}
-                className="flex-1 max-w-xs py-3.5 px-6 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white font-extrabold text-sm shadow-lg shadow-indigo-200 hover:shadow-indigo-300 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-2.5 cursor-pointer"
+                className="flex-1 max-w-xs py-3.5 px-6 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-xs transition-colors flex items-center justify-center gap-2.5 cursor-pointer"
               >
-                <RiMicLine className="text-xl animate-pulse" />
+                <RiMicLine className="text-xl" />
                 <span>{t('chat_start_voice')}</span>
               </button>
 
               <button
                 onClick={() => startCall('text')}
-                className="py-3.5 px-6 rounded-2xl bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 font-bold text-sm border border-slate-200 shadow-xs hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer"
+                className="py-3.5 px-6 rounded-xl bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 font-semibold text-sm border border-slate-200 transition-colors flex items-center justify-center gap-2 cursor-pointer"
               >
-                <RiKeyboardLine className="text-lg text-indigo-600" />
+                <RiKeyboardLine className="text-lg text-blue-600" />
                 <span>{t('chat_start_text')}</span>
               </button>
             </div>
@@ -1004,87 +1004,65 @@ export default function VirtualPatientChat({
         {/* ── 2. ACTIVE / ENDED STATE ── */}
         {(isActive || isEnded) && (
           <div className="flex flex-col flex-1 h-full animate-fade-in">
-            
-            {/* Mode A: ULTRA-CREATIVE MEDICAL AI SIMULATION SUITE */}
+            {/* Mode A: Clinical Consultation Room */}
             {visualView === 'case' && (
               <div className="w-full max-w-4xl mx-auto flex flex-col items-center justify-center my-auto py-3 animate-fade-in">
-                
-                {/* Main Holographic Simulation Stage Card */}
-                <div className="w-full relative overflow-hidden rounded-3xl bg-gradient-to-b from-white via-slate-50/80 to-indigo-50/30 border border-slate-200/90 shadow-xl p-5 sm:p-7 backdrop-blur-md">
-                  
-                  {/* Subtle Background Ambient Lights */}
-                  <div className="absolute -top-24 -left-24 w-64 h-64 bg-indigo-400/10 rounded-full blur-3xl pointer-events-none" />
-                  <div className="absolute -bottom-24 -right-24 w-64 h-64 bg-emerald-400/10 rounded-full blur-3xl pointer-events-none" />
-
-                  {/* ── 1. CENTER HOLOGRAPHIC AI PERSONA ORB ── */}
+                {/* Clinical Consultation Stage Card */}
+                <div className="w-full relative overflow-hidden rounded-2xl bg-white border border-slate-200 shadow-sm p-5 sm:p-7">
+                  {/* 1. Patient Persona Status Indicator */}
                   <div className="relative flex flex-col items-center justify-center mb-6">
-                    
-                    {/* Glowing Pulse Rings */}
                     <div className="relative flex items-center justify-center">
                       <div
-                        className={`absolute rounded-full transition-all duration-700 pointer-events-none ${
+                        className={`absolute rounded-full transition-all duration-500 pointer-events-none ${
                           isSpeaking
-                            ? 'w-48 h-48 bg-gradient-to-tr from-indigo-500/20 to-purple-500/20 ring-4 ring-indigo-400/30 animate-pulse scale-110'
+                            ? 'w-36 h-36 bg-blue-500/10 ring-2 ring-blue-400/40'
                             : isListening
-                            ? 'w-48 h-48 bg-gradient-to-tr from-emerald-500/20 to-teal-500/20 ring-4 ring-emerald-400/30 animate-pulse scale-105'
+                            ? 'w-36 h-36 bg-emerald-500/10 ring-2 ring-emerald-400/40'
                             : isProcessing
-                            ? 'w-44 h-44 bg-amber-500/15 ring-4 ring-amber-400/25 animate-spin'
-                            : 'w-40 h-40 bg-slate-200/40'
-                        }`}
-                      />
-                      
-                      <div
-                        className={`absolute rounded-full transition-all duration-1000 pointer-events-none ${
-                          isSpeaking
-                            ? 'w-60 h-60 bg-indigo-400/10 ring-2 ring-indigo-300/20'
-                            : isListening
-                            ? 'w-60 h-60 bg-emerald-400/10 ring-2 ring-emerald-300/20'
-                            : 'w-48 h-48 bg-transparent'
+                            ? 'w-32 h-32 bg-amber-500/10 ring-2 ring-amber-400/30'
+                            : 'w-32 h-32 bg-slate-100/80'
                         }`}
                       />
 
-                      {/* Main Circular Hologram Portal */}
-                      <div className={`relative z-10 w-28 h-28 sm:w-32 sm:h-32 rounded-full p-1 bg-gradient-to-tr shadow-2xl transition-all duration-300 flex items-center justify-center ${
+                      <div className={`relative z-10 w-24 h-24 sm:w-28 sm:h-28 rounded-full p-1 transition-colors duration-300 flex items-center justify-center border-2 ${
                         isSpeaking
-                          ? 'from-indigo-500 via-purple-500 to-pink-500 ring-4 ring-indigo-200'
+                          ? 'bg-blue-50 border-blue-500'
                           : isListening
-                          ? 'from-emerald-500 via-teal-400 to-cyan-500 ring-4 ring-emerald-200 shadow-emerald-200/50'
+                          ? 'bg-emerald-50 border-emerald-500'
                           : isProcessing
-                          ? 'from-amber-400 via-orange-400 to-amber-500 ring-4 ring-amber-200'
-                          : 'from-slate-200 via-slate-300 to-slate-200'
+                          ? 'bg-amber-50 border-amber-500'
+                          : 'bg-slate-50 border-slate-200'
                       }`}>
-                        <div className="w-full h-full rounded-full bg-white flex flex-col items-center justify-center p-2 text-center shadow-inner relative overflow-hidden">
-                          {/* Shimmer sweep effect */}
-                          <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/40 to-transparent opacity-60 pointer-events-none" />
-                          <span className="text-4xl sm:text-5xl filter drop-shadow-md select-none transform transition-transform duration-300 hover:scale-115">
-                            {currentTheme.emoji}
-                          </span>
-                          <span className="text-[9px] sm:text-[10px] font-black text-slate-700 tracking-tight mt-1 uppercase max-w-full px-2 truncate">
+                        <div className="w-full h-full rounded-full bg-white flex flex-col items-center justify-center p-2 text-center">
+                          <RiHeartPulseLine className={`text-3xl sm:text-4xl ${
+                            isSpeaking ? 'text-blue-600' : isListening ? 'text-emerald-600' : isProcessing ? 'text-amber-600' : 'text-slate-600'
+                          }`} />
+                          <span className="text-[9px] sm:text-[10px] font-bold text-slate-600 tracking-tight mt-1 uppercase max-w-full px-2 truncate">
                             {currentTheme.iconTag}
                           </span>
                         </div>
                       </div>
                     </div>
 
-                    {/* Status Pill Positioned Neatly Below Avatar (No Overlap) */}
+                    {/* Status Pill Positioned Neatly Below Avatar */}
                     <div className="mt-3.5 z-20">
-                      <span className={`text-xs font-black px-4 py-1.5 rounded-full border shadow-sm flex items-center gap-2 transition-all ${
+                      <span className={`text-xs font-semibold px-3.5 py-1 rounded-full border flex items-center gap-2 transition-colors ${
                         isSpeaking
-                          ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white border-indigo-400 shadow-indigo-200'
+                          ? 'bg-blue-600 text-white border-blue-700'
                           : isListening
-                          ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white border-emerald-400 shadow-emerald-200 animate-pulse'
+                          ? 'bg-emerald-600 text-white border-emerald-700'
                           : isProcessing
-                          ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white border-amber-400 shadow-amber-200'
-                          : 'bg-white text-slate-700 border-slate-200'
+                          ? 'bg-amber-600 text-white border-amber-700'
+                          : 'bg-slate-50 text-slate-700 border-slate-200'
                       }`}>
-                        {isSpeaking && <RiVolumeUpLine className="animate-bounce text-sm" />}
-                        {isListening && <RiMicLine className="animate-pulse text-sm" />}
+                        {isSpeaking && <RiVolumeUpLine className="text-sm" />}
+                        {isListening && <RiMicLine className="text-sm" />}
                         {isProcessing && <RiLoader4Line className="animate-spin text-sm" />}
                         <span>{statusInfo.title}</span>
                       </span>
                     </div>
 
-                    {/* 24-Bar Responsive Equalizer Wave */}
+                    {/* Equalizer Wave */}
                     <div className="h-9 flex items-center justify-center gap-0.5 sm:gap-1 my-2.5 sm:my-3 px-1 max-w-full overflow-hidden">
                       {[...Array(24)].map((_, i) => {
                         const dynamicHeight = isSpeaking
@@ -1098,10 +1076,10 @@ export default function VirtualPatientChat({
                             style={{ height: `${dynamicHeight}px` }}
                             className={`w-1 sm:w-1.5 rounded-full transition-all duration-100 shrink-0 ${
                               isSpeaking
-                                ? 'bg-gradient-to-t from-indigo-600 via-purple-500 to-pink-400'
+                                ? 'bg-blue-500'
                                 : isListening
-                                ? 'bg-gradient-to-t from-emerald-600 via-teal-500 to-cyan-400'
-                                : 'bg-slate-300/70'
+                                ? 'bg-emerald-500'
+                                : 'bg-slate-300/80'
                             }`}
                           />
                         );
@@ -1114,10 +1092,10 @@ export default function VirtualPatientChat({
                         <button
                           onClick={toggleListening}
                           disabled={isProcessing}
-                          className={`px-5 sm:px-7 py-3 sm:py-3.5 rounded-2xl font-black text-xs sm:text-sm shadow-lg hover:shadow-xl transition-all flex items-center gap-2 sm:gap-3 cursor-pointer transform hover:scale-[1.03] active:scale-[0.97] ${
+                          className={`px-5 sm:px-6 py-3 rounded-xl font-bold text-xs sm:text-sm transition-colors flex items-center gap-2 sm:gap-2.5 cursor-pointer ${
                             isListening
-                              ? 'bg-gradient-to-r from-rose-500 via-red-500 to-rose-600 hover:from-rose-600 hover:to-red-700 text-white shadow-rose-200 ring-4 ring-rose-100 animate-pulse'
-                              : 'bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-emerald-200 ring-4 ring-emerald-100'
+                              ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                              : 'bg-emerald-600 hover:bg-emerald-700 text-white'
                           }`}
                         >
                           {isListening ? (
@@ -1127,7 +1105,7 @@ export default function VirtualPatientChat({
                             </>
                           ) : (
                             <>
-                              <RiMicLine className="text-lg sm:text-xl animate-pulse" />
+                              <RiMicLine className="text-lg sm:text-xl" />
                               <span>{t('chat_start_speaking')}</span>
                             </>
                           )}
@@ -1136,21 +1114,20 @@ export default function VirtualPatientChat({
                     )}
                   </div>
 
-                  {/* ── 2. DUAL CYBER-CLINICAL COMMUNICATION CHANNELS ── */}
+                  {/* 2. Doctor & Patient Channels */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     
                     {/* Doctor Channel Card */}
-                    <div className={`p-4 sm:p-5 rounded-2xl border transition-all duration-300 flex flex-col justify-between ${
+                    <div className={`p-4 sm:p-5 rounded-xl border transition-colors flex flex-col justify-between ${
                       isListening && transcript
-                        ? 'bg-emerald-50/70 border-emerald-300 shadow-md ring-2 ring-emerald-200/60'
+                        ? 'bg-emerald-50/50 border-emerald-300'
                         : isListening
-                        ? 'bg-white border-emerald-200 shadow-xs'
-                        : 'bg-white/90 border-slate-200 shadow-xs'
+                        ? 'bg-white border-emerald-200'
+                        : 'bg-white border-slate-200'
                     }`}>
                       <div>
-                        <div className="flex items-center justify-between pb-2 mb-2.5 border-b border-slate-100 text-[11px] font-black tracking-wider uppercase">
+                        <div className="flex items-center justify-between pb-2 mb-2.5 border-b border-slate-100 text-[11px] font-bold tracking-wider uppercase">
                           <span className="flex items-center gap-2 text-emerald-700">
-                            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
                             <RiMicLine size={15} />
                             {transcript ? "Shifokor Nutqi (STT Jonli):" : "Shifokor Kanali (Siz):"}
                           </span>
@@ -1483,9 +1460,9 @@ export default function VirtualPatientChat({
           <span>{t('ui_app_tag')}</span>
           <button
             onClick={onTestPass100}
-            className="text-[11px] text-indigo-600 hover:text-indigo-800 font-bold underline cursor-pointer"
+            className="text-[11px] text-blue-600 hover:text-blue-800 font-semibold underline cursor-pointer"
           >
-            ⚡ {t('chat_test_100')}
+            {t('chat_test_100')}
           </button>
         </div>
       )}

@@ -1,20 +1,17 @@
-import { NavLink, useNavigate, useLocation } from "react-router-dom";
-import toast from "react-hot-toast";
+import { NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { useLanguage } from "../contexts/LanguageContext";
-import { Avatar } from "./ui";
 import {
   RiDashboardLine, RiBookOpenLine, RiQuillPenLine,
-  RiChatSmile2Line, RiUser3Line, RiLogoutBoxRLine,
-  RiGroupLine, RiBarChartLine, RiFileListLine, RiTeamLine,
+  RiChatSmile2Line, RiUser3Line,
+  RiGroupLine, RiBarChartLine, RiTeamLine,
   RiHeartPulseLine, RiCloseLine, RiBrainLine, RiBookLine,
   RiLightbulbLine, RiQuestionLine, RiHospitalLine, RiSettings4Line
 } from "react-icons/ri";
 
 export default function Sidebar({ isOpen, onClose }) {
-  const { user, logout } = useAuth();
-  const { t, getLocalized } = useLanguage();
-  const navigate = useNavigate();
+  const { user } = useAuth();
+  const { t } = useLanguage();
   const location = useLocation();
 
   const NAV = {
@@ -54,32 +51,18 @@ export default function Sidebar({ isOpen, onClose }) {
       { to: "/admin/users", icon: RiTeamLine, label: t('nav_admin_users') },
       { section: t('nav_admin_structure_section') },
       { to: "/admin/groups", icon: RiHospitalLine, label: t('nav_admin_structure') },
+      { to: "/admin/forum", icon: RiChatSmile2Line, label: t('nav_forum') },
       { section: t('nav_admin_content_section') },
-      { to: "/admin/content/grammar",    icon: RiBrainLine,        label: t('nav_admin_grammar'),    lucideColor: 'text-amber-500',   activeBg: 'from-amber-500 to-orange-500' },
-      { to: "/admin/content/vocabulary", icon: RiBookLine,         label: t('nav_admin_vocabulary'), lucideColor: 'text-indigo-500',  activeBg: 'from-indigo-500 to-violet-500' },
-      { to: "/admin/content/phrasebook", icon: RiChatSmile2Line,   label: t('nav_admin_phrasebook'), lucideColor: 'text-cyan-500',    activeBg: 'from-cyan-500 to-teal-500' },
-      { to: "/admin/content/quizzes",    icon: RiQuestionLine,     label: t('nav_admin_quizzes'),    lucideColor: 'text-purple-500',  activeBg: 'from-purple-500 to-pink-500' },
-      { to: "/admin/content/scenarios",  icon: RiHospitalLine,     label: t('nav_admin_modules'),    lucideColor: 'text-emerald-500', activeBg: 'from-emerald-500 to-green-500' },
+      { to: "/admin/content/grammar",    icon: RiBrainLine,        label: t('nav_admin_grammar'),    lucideColor: 'text-amber-400',   activeBg: 'bg-amber-600' },
+      { to: "/admin/content/vocabulary", icon: RiBookLine,         label: t('nav_admin_vocabulary'), lucideColor: 'text-indigo-400',  activeBg: 'bg-indigo-600' },
+      { to: "/admin/content/phrasebook", icon: RiChatSmile2Line,   label: t('nav_admin_phrasebook'), lucideColor: 'text-cyan-400',    activeBg: 'bg-cyan-600' },
+      { to: "/admin/content/quizzes",    icon: RiQuestionLine,     label: t('nav_admin_quizzes'),    lucideColor: 'text-violet-400',  activeBg: 'bg-violet-600' },
+      { to: "/admin/content/scenarios",  icon: RiHospitalLine,     label: t('nav_admin_modules'),    lucideColor: 'text-emerald-400', activeBg: 'bg-emerald-600' },
       { section: t('ui_account') },
       { to: "/admin/profile", icon: RiSettings4Line, label: t('nav_profile') },
     ],
   };
   const navItems = NAV[user?.role] || [];
-
-  const ROLE_LABEL = {
-    student: t('role_student'),
-    student_all: t('role_student_all') || "Talaba (Barcha yo'nalishlar)",
-    teacher: t('role_teacher'),
-    admin: t('role_admin')
-  };
-  const specialtyName = getLocalized(user?.specialty, 'name') || user?.specialty?.name || '';
-
-  const handleLogout = () => {
-    logout();
-    toast.success(t('ui_sign_out_success'));
-    if (onClose) onClose();
-    navigate("/login", { replace: true });
-  };
 
   const isActive = (item) => {
     if (item.match) return location.pathname.startsWith(item.match);
@@ -97,12 +80,12 @@ export default function Sidebar({ isOpen, onClose }) {
       {/* Brand */}
       <div className="px-4 pt-4 pb-3 flex items-center justify-between">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-blue-500 to-teal-400 flex items-center justify-center shadow-lg shadow-blue-500/30 text-white shrink-0 ring-1 ring-white/10">
-            <RiHeartPulseLine className="text-xl" />
+          <div className="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center text-white shrink-0 border border-blue-400/30">
+            <RiHeartPulseLine className="text-lg" />
           </div>
           <div className="min-w-0">
-            <p className="text-white text-[13.5px] font-extrabold tracking-tight leading-tight truncate">{t('app_title')}</p>
-            <p className="text-blue-300/90 text-[10px] font-bold tracking-[0.14em] uppercase mt-0.5">{t('app_subtitle')}</p>
+            <p className="text-white text-[13.5px] font-bold tracking-tight leading-tight truncate">{t('app_title')}</p>
+            <p className="text-slate-400 text-[10px] font-semibold tracking-[0.1em] uppercase mt-0.5">{t('app_subtitle')}</p>
           </div>
         </div>
         <button
@@ -134,15 +117,13 @@ export default function Sidebar({ isOpen, onClose }) {
               {isLucide ? (
                 <span
                   className={`
-                    sb-icon flex items-center justify-center w-7 h-7 rounded-lg transition-all duration-200
-                    ${active
-                      ? `bg-gradient-to-br ${item.activeBg} shadow-md`
-                      : 'bg-white/5'}
+                    sb-icon flex items-center justify-center w-7 h-7 rounded-lg transition-colors duration-150
+                    ${active ? item.activeBg : 'bg-white/5'}
                   `}
                 >
                   <Icon
                     size={14}
-                    strokeWidth={active ? 2.5 : 2}
+                    strokeWidth={active ? 2.4 : 2}
                     className={active ? 'text-white' : item.lucideColor}
                   />
                 </span>
@@ -150,7 +131,6 @@ export default function Sidebar({ isOpen, onClose }) {
                 <Icon className="sb-icon" />
               )}
               <span className="truncate flex-1">{item.label}</span>
-              {active && <span className="w-1.5 h-1.5 rounded-full bg-blue-400 shadow-[0_0_8px_rgba(96,165,250,0.9)] shrink-0" />}
             </NavLink>
           );
         })}

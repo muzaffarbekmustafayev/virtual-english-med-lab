@@ -37,6 +37,9 @@ export const TRANSLATIONS = {
     enroll_choose_specialty: "Yo'nalishni tanlash",
     enroll_register_specialty_hint: "Ixtiyoriy — keyin profilda o'zgartirish mumkin",
     enroll_current: "Hozirgi",
+    student_no_group_title: "Guruh tanlanmagan",
+    student_no_group_desc: "O'qituvchingiz sizni ko'rishi va natijalaringizni baholashi uchun profilingizdan guruhingizni tanlang.",
+    student_choose_group: "Guruhni tanlash",
     admin_groups_count: "{n} ta guruh",
     admin_group_members_hint: "Ro'yxatni ko'rish va yangi a'zolar qo'shish uchun chap tomondan guruhni tanlang",
     admin_add_btn: "Qo'shish",
@@ -595,7 +598,7 @@ export const TRANSLATIONS = {
     chat_transcript_mode: "Suhbat Matni",
     chat_start_voice: "Ovozli Suhbatni Boshlash (STT + TTS)",
     chat_start_text: "Matnli Muloqot",
-    chat_test_100: "⚡ Test: 100% bilan yakunlash",
+    chat_test_100: "Test: 100% bilan yakunlash",
     chat_listening: "Sizni tinglamoqda... Gapiring",
     chat_processing: "Bemor javobi shakllanmoqda...",
     chat_speaking: "Bemor javob bermoqda...",
@@ -633,7 +636,7 @@ export const TRANSLATIONS = {
     results_next_module_btn: "Keyingi modul: #{id}",
     results_next_module_label: "Keyingi Modul",
     results_next_locked_msg: "Keyingi modul qulflangan (Kamida 60% kerak)",
-    results_course_completed_title: "Tabriklaymiz! Barcha modullar yakunlandi! 🏆",
+    results_course_completed_title: "Tabriklaymiz! Barcha modullar yakunlandi",
     results_course_completed_desc: "Siz mutaxassislik bo'yicha barcha klinik modullarni muvaffaqiyatli tamomladingiz.",
 
     // Step 1: Grammar
@@ -1097,6 +1100,9 @@ export const TRANSLATIONS = {
     enroll_choose_specialty: "Выбрать направление",
     enroll_register_specialty_hint: "Необязательно — можно изменить позже в профиле",
     enroll_current: "Текущее",
+    student_no_group_title: "Группа не выбрана",
+    student_no_group_desc: "Чтобы преподаватель видел ваши результаты, выберите академическую группу в профиле.",
+    student_choose_group: "Выбрать группу",
     admin_groups_count: "{n} групп",
     admin_group_members_hint: "Выберите группу слева, чтобы увидеть список и добавить участников",
     admin_add_btn: "Добавить",
@@ -1662,7 +1668,7 @@ export const TRANSLATIONS = {
     chat_transcript_mode: "Транскрипт Диалога",
     chat_start_voice: "Начать Голосовой Диалог (STT + TTS)",
     chat_start_text: "Текстовый Диалог",
-    chat_test_100: "⚡ Тест: Завершить на 100%",
+    chat_test_100: "Тест: Завершить на 100%",
     chat_listening: "Слушаю вас... Говорите",
     chat_processing: "Пациент формирует ответ...",
     chat_speaking: "Пациент отвечает...",
@@ -1693,7 +1699,7 @@ export const TRANSLATIONS = {
     results_next_module_btn: "Следующий модуль: #{id}",
     results_next_module_label: "Следующий Модуль",
     results_next_locked_msg: "Следующий модуль заблокирован (Требуется минимум 60%)",
-    results_course_completed_title: "Поздравляем! Все модули успешно завершены! 🏆",
+    results_course_completed_title: "Поздравляем! Все модули успешно завершены",
     results_course_completed_desc: "Вы успешно завершили все клинические модули по вашей специальности.",
 
     // Step 1: Grammar
@@ -2157,6 +2163,9 @@ export const TRANSLATIONS = {
     enroll_choose_specialty: "Choose specialty",
     enroll_register_specialty_hint: "Optional — you can change it later in your profile",
     enroll_current: "Current",
+    student_no_group_title: "No group selected",
+    student_no_group_desc: "Choose your academic group in your profile so your teacher can see and evaluate your results.",
+    student_choose_group: "Choose group",
     admin_groups_count: "{n} groups",
     admin_group_members_hint: "Select a group on the left to view the roster and add members",
     admin_add_btn: "Add",
@@ -2722,7 +2731,7 @@ export const TRANSLATIONS = {
     chat_transcript_mode: "Conversation Transcript",
     chat_start_voice: "Start Voice Dialogue (STT + TTS)",
     chat_start_text: "Text Dialogue",
-    chat_test_100: "⚡ Test: Pass 100%",
+    chat_test_100: "Test: Pass 100%",
     chat_listening: "Listening to you... Speak now",
     chat_processing: "Patient formulating response...",
     chat_speaking: "Patient speaking...",
@@ -2753,7 +2762,7 @@ export const TRANSLATIONS = {
     results_next_module_btn: "Next Module: #{id}",
     results_next_module_label: "Next Clinical Module",
     results_next_locked_msg: "Next module locked (Minimum 60% score required)",
-    results_course_completed_title: "Congratulations! All Modules Completed! 🏆",
+    results_course_completed_title: "Congratulations! All Modules Completed",
     results_course_completed_desc: "You have successfully completed all clinical modules in your specialty.",
 
     // Step 1: Grammar
@@ -3199,6 +3208,10 @@ export function LanguageProvider({ children }) {
     return saved && ['uz', 'ru', 'en'].includes(saved) ? saved : 'en';   // tizim standart holatda inglizcha; tugma tushuntirish tilini o'zgartiradi
   });
 
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+
   const setLanguage = (lang) => {
     if (['uz', 'ru', 'en'].includes(lang)) {
       setLanguageState(lang);
@@ -3236,24 +3249,29 @@ export function LanguageProvider({ children }) {
     }
 
     if (!found || val === undefined) {
-      // Fallback to en then uz
+      // Fallback to en then uz (flat key first, then nested path)
       const fallbackDict = TRANSLATIONS.en;
-      let fbVal = fallbackDict;
-      let fbFound = true;
-      for (const fk of keys) {
-        if (fbVal && fbVal[fk] !== undefined) {
-          fbVal = fbVal[fk];
-        } else {
-          fbFound = false;
-          break;
+      if (fallbackDict[path] !== undefined && typeof fallbackDict[path] === 'string') {
+        val = fallbackDict[path];
+      } else if (TRANSLATIONS.uz[path] !== undefined && typeof TRANSLATIONS.uz[path] === 'string') {
+        val = TRANSLATIONS.uz[path];
+      } else {
+        let fbVal = fallbackDict;
+        let fbFound = true;
+        for (const fk of keys) {
+          if (fbVal && fbVal[fk] !== undefined) {
+            fbVal = fbVal[fk];
+          } else {
+            fbFound = false;
+            break;
+          }
         }
-      }
-      // uz fallback, then en; a key missing everywhere returns '' so callers' `t('x') || 'text'` fallbacks work
-      if (fbFound) val = fbVal;
-      else {
-        let enVal = TRANSLATIONS.uz, enFound = true;
-        for (const ek of keys) { if (enVal && enVal[ek] !== undefined) enVal = enVal[ek]; else { enFound = false; break; } }
-        val = enFound ? enVal : '';
+        if (fbFound) val = fbVal;
+        else {
+          let enVal = TRANSLATIONS.uz, enFound = true;
+          for (const ek of keys) { if (enVal && enVal[ek] !== undefined) enVal = enVal[ek]; else { enFound = false; break; } }
+          val = enFound ? enVal : '';
+        }
       }
     }
 

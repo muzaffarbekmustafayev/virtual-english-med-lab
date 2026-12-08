@@ -7,18 +7,42 @@ import AuthShell from './AuthShell';
 import { Progress } from '../../components/ui';
 import {
   RiUser3Line, RiMailLine, RiLockPasswordLine, RiEyeLine, RiEyeOffLine,
-  RiLoader4Line, RiArrowRightLine, RiErrorWarningFill, RiCheckLine, RiStethoscopeLine
+  RiLoader4Line, RiArrowRightLine, RiErrorWarningFill, RiCheckLine, RiStethoscopeLine, RiGroupLine
 } from 'react-icons/ri';
 
 export default function RegisterPage() {
   const navigate = useNavigate();
   const { t, getLocalized } = useLanguage();
-  const [form, setForm]         = useState({ full_name: '', email: '', password: '', specialty_id: '' });
+  const [form, setForm]         = useState({ full_name: '', email: '', password: '', specialty_id: '', group_id: '' });
   const [specialties, setSpecialties] = useState([]);
-  useEffect(() => { api.get('/auth/specialties').then((r) => setSpecialties(r.data || [])).catch(() => {}); }, []);
+  const [groups, setGroups]           = useState([]);
+
+  useEffect(() => {
+    api.get('/auth/specialties').then((r) => setSpecialties(r.data || [])).catch(() => {});
+    api.get('/auth/groups').then((r) => setGroups(r.data || [])).catch(() => {});
+  }, []);
+
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading]   = useState(false);
   const [error, setError]       = useState('');
+
+  const handleSpecialtyChange = (specId) => {
+    setForm((prev) => {
+      const selGroup = groups.find((g) => String(g.id) === String(prev.group_id));
+      const keep = selGroup && (!specId || String(selGroup.specialty_id) === String(specId));
+      return { ...prev, specialty_id: specId, group_id: keep ? prev.group_id : '' };
+    });
+  };
+
+  const handleGroupChange = (groupId) => {
+    setForm((prev) => {
+      const selGroup = groups.find((g) => String(g.id) === String(groupId));
+      const newSpecId = selGroup?.specialty_id ? String(selGroup.specialty_id) : prev.specialty_id;
+      return { ...prev, group_id: groupId, specialty_id: newSpecId };
+    });
+  };
+
+  const filteredGroups = groups.filter((g) => !form.specialty_id || String(g.specialty_id) === String(form.specialty_id));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -27,8 +51,14 @@ export default function RegisterPage() {
     setLoading(true);
     setError('');
     try {
-      // Ro'yxatdan o'tishda guruh/yo'nalish talab qilinmaydi — talaba keyin profilda tanlaydi
-      await api.post('/auth/register', { full_name: form.full_name.trim(), email: form.email.trim(), password: form.password, role: 'student', specialty_id: form.specialty_id ? Number(form.specialty_id) : null, group_id: null });
+      await api.post('/auth/register', {
+        full_name: form.full_name.trim(),
+        email: form.email.trim(),
+        password: form.password,
+        role: 'student',
+        specialty_id: form.specialty_id ? Number(form.specialty_id) : null,
+        group_id: form.group_id ? Number(form.group_id) : null
+      });
       toast.success(`${t('common.success')}! ${t('auth.login_title')}`);
       navigate('/login');
     } catch (err) {
@@ -56,7 +86,7 @@ export default function RegisterPage() {
       footer={<>{t('auth.have_account')}{' '}<Link to="/login" className="text-slate-900 hover:text-blue-600 font-bold transition-colors">{t('auth.sign_in_btn')}</Link></>}
     >
       {error && (
-        <div role="alert" className="mb-5 p-3.5 rounded-xl bg-rose-50 border border-rose-100 text-rose-700 text-xs font-bold animate-fade-in flex items-center gap-2.5">
+        <div role="alert" className="mb-5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold animate-fade-in flex items-center gap-2.5">
           <RiErrorWarningFill className="text-lg shrink-0" />
           <span>{error}</span>
         </div>
@@ -69,7 +99,7 @@ export default function RegisterPage() {
             <RiUser3Line className="absolute left-4 text-slate-400 text-lg pointer-events-none" />
             <input id="reg-name" type="text" autoComplete="name" placeholder={t('auth.enter_full_name')} required minLength={2}
               value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })}
-              className="input-standard has-icon-left py-3.5 bg-slate-50 focus:bg-white" />
+              className="input-standard has-icon-left py-3.5 bg-white" />
           </div>
         </div>
 
@@ -79,7 +109,8 @@ export default function RegisterPage() {
             <RiMailLine className="absolute left-4 text-slate-400 text-lg pointer-events-none" />
             <input id="reg-email" type="email" autoComplete="email" placeholder={t('auth.enter_email')} required
               value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })}
-              className="input-standard has-icon-left py-3.5 bg-slate-50 focus:bg-white" />
+              aria-invalid={Boolean(error)}
+              className="input-standard has-icon-left py-3.5 bg-white" />
           </div>
         </div>
 
@@ -108,12 +139,24 @@ export default function RegisterPage() {
           <label htmlFor="reg-spec" className="field-label uppercase tracking-wide">{t('ui_specialty')}</label>
           <div className="relative flex items-center">
             <RiStethoscopeLine className="absolute left-4 text-slate-400 text-lg pointer-events-none z-10" />
-            <select id="reg-spec" value={form.specialty_id} onChange={(e) => setForm({ ...form, specialty_id: e.target.value })} className="input-standard has-icon-left py-3.5 bg-slate-50 focus:bg-white">
+            <select id="reg-spec" value={form.specialty_id} onChange={(e) => handleSpecialtyChange(e.target.value)} className="input-standard has-icon-left py-3.5 bg-slate-50 focus:bg-white">
               <option value="">{t('ui_not_selected')}</option>
               {specialties.map((s) => <option key={s.id} value={s.id}>{s.icon ? `${s.icon} ` : ''}{getLocalized(s, 'name') || s.name}</option>)}
             </select>
           </div>
           <p className="text-[11px] text-slate-400 font-medium mt-1.5">{t('enroll_register_specialty_hint')}</p>
+        </div>
+
+        <div>
+          <label htmlFor="reg-group" className="field-label uppercase tracking-wide">{t('ui_group')}</label>
+          <div className="relative flex items-center">
+            <RiGroupLine className="absolute left-4 text-slate-400 text-lg pointer-events-none z-10" />
+            <select id="reg-group" value={form.group_id} onChange={(e) => handleGroupChange(e.target.value)} className="input-standard has-icon-left py-3.5 bg-slate-50 focus:bg-white">
+              <option value="">{t('ui_not_selected')}</option>
+              {filteredGroups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+            </select>
+          </div>
+          <p className="text-[11px] text-slate-400 font-medium mt-1.5">{t('enroll_group_pick_hint')}</p>
         </div>
 
         <button id="register-submit" type="submit" disabled={loading} className="btn-dark w-full py-3.5 text-sm mt-1">

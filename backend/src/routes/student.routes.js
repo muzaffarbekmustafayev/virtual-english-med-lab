@@ -1,5 +1,6 @@
 const router = require('express').Router();
 const { authenticate, requireRole } = require('../middleware/auth');
+const { aiLimiter } = require('../middleware/rateLimit');
 const c = require('../controllers/student.controller');
 
 const isStudent = [authenticate, requireRole('student', 'student_all')];
@@ -34,18 +35,19 @@ router.post('/exams/:examType/conversation',    isStudent, c.startExamConversati
 router.post('/exams/:examType/finalize',        isStudent, c.finalizeExamConversation);
 router.get('/exams/:examType/results',          isStudent, c.getExamResults);
 
-router.get('/conversation/:id/message/stream',  isStudent, c.sendMessageStream);
-router.get('/conversations/:id/messages/stream',isStudent, c.sendMessageStream);
-router.post('/conversation/:id/audio-stream',   isStudent, c.sendAudioMessage);
-router.post('/conversations/:id/audio-stream',  isStudent, c.sendAudioMessage);
-router.post('/conversation/:id/message',        isStudent, c.sendMessage);
-router.post('/conversations/:id/messages',      isStudent, c.sendMessage);
-router.post('/conversation/:id/finalize',       isStudent, c.finalizeConversation);
-router.post('/conversations/:id/complete',      isStudent, c.finalizeConversation);
+router.get('/conversation/:id/message/stream',  isStudent, aiLimiter, c.sendMessageStream);
+router.get('/conversations/:id/messages/stream',isStudent, aiLimiter, c.sendMessageStream);
+router.post('/conversation/:id/audio-stream',   isStudent, aiLimiter, c.sendAudioMessage);
+router.post('/conversations/:id/audio-stream',  isStudent, aiLimiter, c.sendAudioMessage);
+router.post('/conversation/:id/message',        isStudent, aiLimiter, c.sendMessage);
+router.post('/conversations/:id/message',       isStudent, aiLimiter, c.sendMessage);
+router.post('/conversations/:id/messages',      isStudent, aiLimiter, c.sendMessage);
+router.post('/conversation/:id/finalize',       isStudent, aiLimiter, c.finalizeConversation);
+router.post('/conversations/:id/complete',      isStudent, aiLimiter, c.finalizeConversation);
 router.get('/conversation/:id/feedback',        isStudent, c.getFeedback);
 router.get('/conversations/:id/feedback',       isStudent, c.getFeedback);
 router.get('/conversation/:id/messages',        isStudent, c.getMessages);
 router.get('/conversations/:id/messages',       isStudent, c.getMessages);
-router.post('/grammar-check',                   isStudent, c.grammarCheck);
+router.post('/grammar-check',                   isStudent, aiLimiter, c.grammarCheck);
 
 module.exports = router;

@@ -10,32 +10,132 @@ const avgOf = (arr) => (arr.length ? Math.round(arr.reduce((a, b) => a + b, 0) /
 const dayKey = (d) => new Date(d).toISOString().slice(0, 10);
 const DAY = 86400000;
 
+async function getTeacherScope(user) {
+  const teacherGroupLinks = await TeacherGroup.findAll({ where: { teacher_id: user.id } });
+  let groupIds = teacherGroupLinks.map((tg) => tg.group_id);
+  if (groupIds.length === 0) {
+    const fallbackGroups = await StudentGroup.findAll({
+      where: user.specialty_id ? { specialty_id: user.specialty_id } : {},
+      attributes: ['id', 'specialty_id'],
+    });
+    groupIds = fallbackGroups.map((g) => g.id);
+  }
+  const groups = groupIds.length > 0
+    ? await StudentGroup.findAll({ where: { id: { [Op.in]: groupIds } }, attributes: ['id', 'specialty_id'] })
+    : [];
+  const specialtyIds = new Set([user.specialty_id, ...groups.map((g) => g.specialty_id)].filter(Boolean));
+  return { groupIds, specialtyIds };
+}
+
+async function canTeacherAccessStudent(user, student) {
+  if (!student) return false;
+  if (user.role === 'admin') return true;
+  if (user.role !== 'teacher') return false;
+  const { groupIds, specialtyIds } = await getTeacherScope(user);
+  if (student.group_id) {
+    return groupIds.includes(student.group_id);
+  }
+  if (specialtyIds.size === 0) return true;
+  return !student.specialty_id || specialtyIds.has(student.specialty_id);
+}
+
+async function canAccessForumChannel(user, channel) {
+  if (user.role === 'admin') return true;
+  if (!channel || typeof channel !== 'string') return false;
+  if (user.role === 'teacher') {
+    return channel === `teacher_${user.id}`;
+  }
+  if (user.role === 'student' || user.role === 'student_all') {
+    if (user.group_id) {
+      const group = await StudentGroup.findByPk(user.group_id, {
+        include: [{ model: User, as: 'teachers', attributes: ['id'] }],
+      });
+      if (group?.teachers?.some((t) => `teacher_${t.id}` === channel)) {
+        return true;
+      }
+    }
+    if (user.role === 'student_all' && /^teacher_\d+$/.test(channel)) {
+      const teacherId = Number(channel.slice('teacher_'.length));
+      const teacher = await User.findOne({ where: { id: teacherId, role: 'teacher' }, attributes: ['id'] });
+      return Boolean(teacher);
+    }
+    return false;
+  }
+  return false;
+}
+
 const getDashboard = async (req, res) => {
   try {
     const teacherGroupLinks = await TeacherGroup.findAll({ where: { teacher_id: req.user.id } });
-    const groupIds = teacherGroupLinks.map((tg) => tg.group_id);
+    let groupIds = teacherGroupLinks.map((tg) => tg.group_id);
 
-    const [students, groups, allModules] = await Promise.all([
-      User.findAll({
-        where: { role: 'student', group_id: { [Op.in]: groupIds } },
-        include: [{ model: StudentGroup, as: 'group', attributes: ['id', 'name', 'specialty_id'] }],
-      }),
+    // O'qituvchiga maxsus guruh biriktirilmagan bo'lsa:
+    // 1) agar o'qituvchining specialty_id si bo'lsa, shu yo'nalishdagi guruhlar
+    // 2) aks holda tizimdagi barcha guruhlar fallback sifatida olinadi
+    if (groupIds.length === 0) {
+      const fallbackGroups = await StudentGroup.findAll({
+        where: req.user.specialty_id ? { specialty_id: req.user.specialty_id } : {},
+        attributes: ['id']
+      });
+      groupIds = fallbackGroups.map((g) => g.id);
+    }
+
+    const [groups, allModules] = await Promise.all([
       StudentGroup.findAll({
-        where: { id: { [Op.in]: groupIds } },
+        where: groupIds.length > 0 ? { id: { [Op.in]: groupIds } } : {},
         include: [{ model: Specialty, as: 'specialty', attributes: ['id', 'name', 'name_uz', 'name_ru', 'name_en', 'code', 'icon'] }],
       }),
       Module.findAll({ attributes: ['id', 'title', 'title_uz', 'title_ru', 'title_en', 'order_index', 'specialty_id'], order: [['order_index', 'ASC']] }),
     ]);
 
+    if (groupIds.length === 0 && groups.length > 0) {
+      groupIds = groups.map((g) => g.id);
+    }
+
+    const teacherSpecialtyIds = new Set(
+      [req.user.specialty_id, ...groups.map((g) => g.specialty_id)].filter(Boolean)
+    );
+
+    const studentConditions = [];
+    if (groupIds.length > 0) {
+      studentConditions.push({ group_id: { [Op.in]: groupIds } });
+    }
+
+    // Guruhsiz / yangi ro'yxatdan o'tgan barcha talabalar o'qituvchi panelida ko'rinadi
+    if (teacherSpecialtyIds.size > 0) {
+      studentConditions.push({
+        group_id: null,
+        [Op.or]: [
+          { specialty_id: { [Op.in]: Array.from(teacherSpecialtyIds) } },
+          { specialty_id: null },
+        ]
+      });
+    } else {
+      studentConditions.push({ group_id: null });
+    }
+
+    const students = await User.findAll({
+      where: {
+        role: { [Op.in]: ['student', 'student_all'] },
+        [Op.or]: studentConditions,
+      },
+      include: [{ model: StudentGroup, as: 'group', attributes: ['id', 'name', 'specialty_id'] }],
+      order: [['created_at', 'DESC']],
+    });
+
     const studentIds = students.map((s) => s.id);
 
     // 1. All conversations and module results
-    const conversations = await Conversation.findAll({
-      where: { student_id: { [Op.in]: studentIds }, status: 'completed' },
-      order: [['created_at', 'DESC']],
-      include: [{ model: Module, as: 'module', attributes: ['id', 'title', 'title_uz', 'title_ru', 'title_en', 'order_index'] }],
-    });
-    const moduleResults = await ModuleResult.findAll({ where: { student_id: { [Op.in]: studentIds } } });
+    const [conversations, moduleResults] = studentIds.length > 0
+      ? await Promise.all([
+          Conversation.findAll({
+            where: { student_id: { [Op.in]: studentIds }, status: 'completed' },
+            order: [['created_at', 'DESC']],
+            include: [{ model: Module, as: 'module', attributes: ['id', 'title', 'title_uz', 'title_ru', 'title_en', 'order_index'] }],
+          }),
+          ModuleResult.findAll({ where: { student_id: { [Op.in]: studentIds } } }),
+        ])
+      : [[], []];
 
     const modulesOfSpecialty = (specId) => allModules.filter((m) => !specId || m.specialty_id === specId);
     const totalModulesFallback = allModules.length;
@@ -82,7 +182,8 @@ const getDashboard = async (req, res) => {
         full_name: s.full_name,
         email: s.email,
         group_id: s.group_id,
-        group_name: s.group ? s.group.name : '—',
+        group_name: s.group ? s.group.name : 'Biriktirilmagan',
+        is_ungrouped: !s.group_id,
         created_at: s.created_at,
         average_score: sAvg,
         completed_modules: passedCount,
@@ -183,9 +284,41 @@ const getDashboard = async (req, res) => {
       };
     });
 
+    const ungroupedList = allStudentsList.filter((s) => !s.group_id);
+    if (ungroupedList.length > 0) {
+      const uIds = new Set(ungroupedList.map((s) => s.id));
+      const uConvs = conversations.filter((c) => uIds.has(c.student_id));
+      const uActive = ungroupedList.filter((s) => s.completed_sessions > 0);
+      const rankedU = [...uActive].sort((a, b) => b.average_score - a.average_score);
+      groupsWithStats.push({
+        id: 'ungrouped',
+        name: 'Guruh biriktirilmagan',
+        is_ungrouped: true,
+        specialty: null,
+        specialty_name: 'Yangi / Biriktirilmagan talabalar',
+        student_count: ungroupedList.length,
+        active_students: uActive.length,
+        inactive_students: ungroupedList.filter((s) => s.days_inactive === null || s.days_inactive > 14).length,
+        average_score: avgOf(uActive.map((s) => s.average_score)),
+        average_progress: avgOf(ungroupedList.map((s) => s.progress_percent)),
+        completed_sessions: uConvs.length,
+        sessions_7d: uConvs.filter((c) => Date.now() - new Date(c.created_at) <= 7 * DAY).length,
+        pass_rate: uConvs.length ? Math.round((uConvs.filter((c) => (c.overall_score || 0) >= PASS_THRESHOLD).length / uConvs.length) * 100) : 0,
+        total_modules: totalModulesFallback,
+        competencies: buildCompetencies(uConvs),
+        activity_timeline: buildTimeline(uConvs),
+        score_distribution: buildDistribution(uConvs),
+        module_matrix: buildModuleMatrix(allModules, ungroupedList, uConvs),
+        top_students: rankedU.slice(0, 3),
+        weak_students: rankedU.filter((s) => s.average_score < PASS_THRESHOLD).slice(-3).reverse(),
+        recent_activity: recent(uConvs, 6),
+        students: ungroupedList,
+      });
+    }
+
     res.json({
-      total_groups: groupIds.length,
-      total_students: students.length,
+      total_groups: groups.length,
+      total_students: allStudentsList.length,
       active_students: activeList.length,
       average_score: globalAvg,
       average_progress: avgOf(allStudentsList.map((s) => s.progress_percent)),
@@ -208,16 +341,24 @@ const getDashboard = async (req, res) => {
 const getGroups = async (req, res) => {
   try {
     const links = await TeacherGroup.findAll({ where: { teacher_id: req.user.id } });
-    const groupIds = links.map((l) => l.group_id);
+    let groupIds = links.map((l) => l.group_id);
+
+    if (groupIds.length === 0) {
+      const fallbackGroups = await StudentGroup.findAll({
+        where: req.user.specialty_id ? { specialty_id: req.user.specialty_id } : {},
+        attributes: ['id']
+      });
+      groupIds = fallbackGroups.map((g) => g.id);
+    }
 
     const groups = await StudentGroup.findAll({
-      where: { id: { [Op.in]: groupIds } },
+      where: groupIds.length > 0 ? { id: { [Op.in]: groupIds } } : {},
       include: [{ model: Specialty, as: 'specialty', attributes: ['id', 'name', 'name_uz', 'name_ru', 'name_en', 'code', 'icon'] }],
     });
 
     const result = await Promise.all(
       groups.map(async (g) => {
-        const students = await User.findAll({ where: { group_id: g.id, role: 'student' }, attributes: ['id'] });
+        const students = await User.findAll({ where: { group_id: g.id, role: { [Op.in]: ['student', 'student_all'] } }, attributes: ['id'] });
         const ids = students.map((s) => s.id);
         const convs = ids.length
           ? await Conversation.findAll({ where: { student_id: { [Op.in]: ids }, status: 'completed' }, attributes: ['student_id', 'overall_score'] })
@@ -234,6 +375,30 @@ const getGroups = async (req, res) => {
       })
     );
 
+    const ungroupedStudents = await User.findAll({
+      where: { role: { [Op.in]: ['student', 'student_all'] }, group_id: null },
+      attributes: ['id']
+    });
+
+    if (ungroupedStudents.length > 0) {
+      const uIds = ungroupedStudents.map((s) => s.id);
+      const uConvs = uIds.length
+        ? await Conversation.findAll({ where: { student_id: { [Op.in]: uIds }, status: 'completed' }, attributes: ['student_id', 'overall_score'] })
+        : [];
+      const uActiveIds = new Set(uConvs.map((c) => c.student_id));
+      result.push({
+        id: 'ungrouped',
+        name: 'Guruh biriktirilmagan',
+        is_ungrouped: true,
+        specialty: null,
+        specialty_name: 'Yangi talabalar',
+        student_count: uIds.length,
+        active_students: uActiveIds.size,
+        completed_sessions: uConvs.length,
+        average_score: uConvs.length ? Math.round(uConvs.reduce((a, c) => a + (c.overall_score || 0), 0) / uConvs.length) : 0,
+      });
+    }
+
     res.json(result);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -243,8 +408,14 @@ const getGroups = async (req, res) => {
 // ── GET /api/teacher/groups/:groupId/students ────────────────
 const getGroupStudents = async (req, res) => {
   try {
+    const isUngrouped = req.params.groupId === 'ungrouped' || req.params.groupId === '0';
+    const where = {
+      role: { [Op.in]: ['student', 'student_all'] },
+      group_id: isUngrouped ? null : req.params.groupId,
+    };
+
     const students = await User.findAll({
-      where: { role: 'student', group_id: req.params.groupId },
+      where,
       attributes: ['id', 'full_name', 'email', 'current_level', 'created_at'],
     });
 
@@ -282,9 +453,12 @@ const getGroupStudents = async (req, res) => {
 const getStudentProgress = async (req, res) => {
   try {
     const student = await User.findByPk(req.params.studentId, {
-      attributes: ['id', 'full_name', 'email', 'current_level'],
+      attributes: ['id', 'full_name', 'email', 'current_level', 'group_id', 'specialty_id', 'role'],
     });
     if (!student) return res.status(404).json({ error: 'Talaba topilmadi' });
+    if (!(await canTeacherAccessStudent(req.user, student))) {
+      return res.status(403).json({ error: 'Bu talaba maʼlumotlariga ruxsat yoʻq' });
+    }
 
     const conversations = await Conversation.findAll({
       where: { student_id: req.params.studentId },
@@ -314,9 +488,13 @@ const getTranscript = async (req, res) => {
       include: [
         { model: Message, as: 'messages', order: [['created_at', 'ASC']] },
         { model: Module,  as: 'module',   attributes: ['title'] },
+        { model: User,    as: 'student',  attributes: ['id', 'group_id', 'specialty_id'] },
       ],
     });
     if (!conversation) return res.status(404).json({ error: 'Sessiya topilmadi' });
+    if (!(await canTeacherAccessStudent(req.user, conversation.student))) {
+      return res.status(403).json({ error: 'Bu suhbatga ruxsat yoʻq' });
+    }
     res.json(conversation);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -335,25 +513,34 @@ const getForumChannels = async (req, res) => {
         desc: "Sizning o'quvchilaringiz bilan muloqot", 
         icon: 'RiTeamLine' 
       }]);
-    } else if (user.role === 'student') {
+    } else if (user.role === 'student' || user.role === 'student_all') {
       // Find the student's group and its teachers
-      if (!user.group_id) {
-        return res.json([]);
+      if (user.group_id) {
+        const group = await StudentGroup.findByPk(user.group_id, {
+          include: [{ model: User, as: 'teachers', attributes: ['id', 'full_name'] }]
+        });
+        if (group && group.teachers && group.teachers.length > 0) {
+          const channels = group.teachers.map(t => ({
+            id: `teacher_${t.id}`,
+            name: `teacher_${t.id}`,
+            label: `${t.full_name}`,
+            desc: "Guruh o'qituvchisi bilan muloqot",
+            icon: 'RiUserStarLine'
+          }));
+          return res.json(channels);
+        }
       }
-      const group = await StudentGroup.findByPk(user.group_id, {
-        include: [{ model: User, as: 'teachers', attributes: ['id', 'full_name'] }]
-      });
-      if (!group || !group.teachers || group.teachers.length === 0) {
-        return res.json([]);
+      if (user.role === 'student_all') {
+        const teachers = await User.findAll({ where: { role: 'teacher' }, attributes: ['id', 'full_name'] });
+        return res.json(teachers.map(t => ({
+          id: `teacher_${t.id}`,
+          name: `teacher_${t.id}`,
+          label: `${t.full_name}`,
+          desc: "O'qituvchi bilan muloqot",
+          icon: 'RiUserStarLine'
+        })));
       }
-      const channels = group.teachers.map(t => ({
-        id: `teacher_${t.id}`,
-        name: `teacher_${t.id}`,
-        label: `${t.full_name}`,
-        desc: "Guruh o'qituvchisi bilan muloqot",
-        icon: 'RiUserStarLine'
-      }));
-      return res.json(channels);
+      return res.json([]);
     } else if (user.role === 'admin') {
       // Admin sees all teachers
       const teachers = await User.findAll({ where: { role: 'teacher' } });
@@ -378,7 +565,16 @@ const getForumMessages = async (req, res) => {
     const { channel } = req.query;
     const where = {};
     if (channel && channel !== 'all') {
+      if (!(await canAccessForumChannel(req.user, channel))) {
+        return res.status(403).json({ error: 'Ushbu forum kanaliga ruxsat yoʻq' });
+      }
       where.channel = channel;
+    } else if (req.user.role !== 'admin') {
+      if (req.user.role === 'teacher') {
+        where.channel = `teacher_${req.user.id}`;
+      } else {
+        return res.status(403).json({ error: 'Forum kanali tanlanishi kerak' });
+      }
     }
 
     const messages = await ForumMessage.findAll({
@@ -407,8 +603,13 @@ const getForumMessages = async (req, res) => {
 const postForumMessage = async (req, res) => {
   try {
     const { message_text, channel, reply_to_id } = req.body;
-    let file_url = req.body.file_url || null;
-    let audio_url = req.body.audio_url || null;
+    const targetChannel = channel || (req.user.role === 'teacher' ? `teacher_${req.user.id}` : '');
+    if (!(await canAccessForumChannel(req.user, targetChannel))) {
+      return res.status(403).json({ error: 'Ushbu kanalga xabar yuborishga ruxsat yoʻq' });
+    }
+
+    let file_url = null;
+    let audio_url = null;
 
     const uploaded = req.file || req.files?.voice?.[0] || req.files?.file?.[0] || null;
     if (uploaded) {
@@ -420,15 +621,24 @@ const postForumMessage = async (req, res) => {
       }
     }
 
-    if (!message_text && !file_url && !audio_url) {
+    const cleanText = typeof message_text === 'string' ? message_text.trim() : '';
+    if (!cleanText && !file_url && !audio_url) {
       return res.status(400).json({ error: 'Xabar matni yoki fayl bo\'lishi kerak' });
+    }
+
+    let validReplyId = null;
+    if (reply_to_id) {
+      const parentMsg = await ForumMessage.findByPk(parseInt(reply_to_id, 10));
+      if (parentMsg && parentMsg.channel === targetChannel) {
+        validReplyId = parentMsg.id;
+      }
     }
 
     const msg = await ForumMessage.create({
       sender_id: req.user.id,
-      message_text: message_text || '',
-      channel: channel || 'general',
-      reply_to_id: reply_to_id ? parseInt(reply_to_id) : null,
+      message_text: cleanText,
+      channel: targetChannel,
+      reply_to_id: validReplyId,
       file_url,
       audio_url,
     });
@@ -489,29 +699,59 @@ const getReports = async (req, res) => {
     } else {
       const links = await TeacherGroup.findAll({ where: { teacher_id: req.user.id } });
       groupIds = links.map(l => l.group_id);
+      if (groupIds.length === 0) {
+        const fallbackGroups = await StudentGroup.findAll({
+          where: req.user.specialty_id ? { specialty_id: req.user.specialty_id } : {},
+          attributes: ['id']
+        });
+        groupIds = fallbackGroups.map(g => g.id);
+      }
     }
 
     const availableGroups = await StudentGroup.findAll({
-      where: { id: { [Op.in]: groupIds } },
+      where: groupIds.length > 0 ? { id: { [Op.in]: groupIds } } : {},
       attributes: ['id', 'name']
     });
+
+    const ungroupedCount = await User.count({
+      where: { role: { [Op.in]: ['student', 'student_all'] }, group_id: null }
+    });
+    if (ungroupedCount > 0) {
+      availableGroups.push({ id: 'ungrouped', name: 'Guruh biriktirilmagan' });
+    }
+
     const availableModules = await Module.findAll({
       attributes: ['id', 'title', 'order_index'],
       order: [['order_index', 'ASC']]
     });
 
-    let targetGroupIds = groupIds;
-    if (group_id && group_id !== 'all') {
-      targetGroupIds = [parseInt(group_id)];
-    }
-
     const userWhere = {
-      role: 'student',
-      group_id: { [Op.in]: targetGroupIds }
+      role: { [Op.in]: ['student', 'student_all'] },
     };
 
+    if (group_id && group_id !== 'all') {
+      if (group_id === 'ungrouped' || group_id === '0') {
+        userWhere.group_id = null;
+      } else {
+        userWhere.group_id = parseInt(group_id);
+      }
+    } else {
+      userWhere[Op.or] = [
+        ...(groupIds.length > 0 ? [{ group_id: { [Op.in]: groupIds } }] : []),
+        { group_id: null }
+      ];
+    }
+
     if (search) {
-      userWhere.full_name = { [Op.like]: `%${search}%` };
+      userWhere[Op.and] = [
+        ...(userWhere[Op.and] || []),
+        {
+          [Op.or]: [
+            { full_name: { [Op.like]: `%${search}%` } },
+            { email: { [Op.like]: `%${search}%` } },
+          ]
+        }
+      ];
     }
 
     const students = await User.findAll({
@@ -592,7 +832,7 @@ const getReports = async (req, res) => {
           student_id: s.id,
           full_name: s.full_name,
           email: s.email,
-          group_name: s.group ? s.group.name : '—',
+          group_name: s.group ? s.group.name : 'Biriktirilmagan',
           completed_sessions: count,
           quiz_score: quizAvg,
           grammar_score: avgGrammar,
@@ -657,9 +897,45 @@ const getReports = async (req, res) => {
   }
 };
 
+// ── POST /api/teacher/assign-student-group ────────────────────
+const assignStudentGroup = async (req, res) => {
+  try {
+    const { student_id, group_id } = req.body;
+    if (!student_id || !group_id) {
+      return res.status(400).json({ error: "student_id va group_id majburiy" });
+    }
+
+    if (req.user.role !== 'admin') {
+      const teacherGroupLinks = await TeacherGroup.findAll({ where: { teacher_id: req.user.id } });
+      const teacherGroupIds = teacherGroupLinks.map((tg) => tg.group_id);
+      if (teacherGroupIds.length > 0 && !teacherGroupIds.includes(parseInt(group_id))) {
+        return res.status(403).json({ error: "Siz faqat o'zingizga biriktirilgan guruhlarga talaba biriktira olasiz" });
+      }
+    }
+
+    const group = await StudentGroup.findByPk(group_id);
+    if (!group) return res.status(404).json({ error: "Guruh topilmadi" });
+
+    const student = await User.findOne({
+      where: { id: student_id, role: { [Op.in]: ['student', 'student_all'] } }
+    });
+    if (!student) return res.status(404).json({ error: "Talaba topilmadi" });
+
+    student.group_id = group.id;
+    if (group.specialty_id) {
+      student.specialty_id = group.specialty_id;
+    }
+    await student.save();
+
+    res.json({ message: "Talaba guruhga muvaffaqiyatli biriktirildi", student });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
 module.exports = {
   getDashboard, getGroups, getGroupStudents,
   getStudentProgress, getTranscript,
   getForumChannels, getForumMessages, postForumMessage, togglePinMessage,
-  getReports,
+  getReports, assignStudentGroup,
 };

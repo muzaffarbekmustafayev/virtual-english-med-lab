@@ -189,13 +189,15 @@ export default function ModulesPage() {
                   <button
                     key={s.id}
                     onClick={() => setSelectedSpecialtyId(s.id)}
-                    className={`p-3 rounded-2xl border text-left transition-all flex items-center gap-3 cursor-pointer ${
+                    className={`p-3 rounded-xl border text-left transition-colors flex items-center gap-3 cursor-pointer ${
                       isSelected
-                        ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white border-blue-600 shadow-md shadow-blue-500/20 scale-[1.02]'
-                        : 'bg-white/80 hover:bg-white text-slate-700 border-slate-200/90 hover:border-blue-300 shadow-2xs'
+                        ? 'bg-blue-600 text-white border-blue-700 shadow-xs'
+                        : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200 hover:border-blue-300'
                     }`}
                   >
-                    <span className="text-2xl shrink-0">{s.icon || '🩺'}</span>
+                    <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${isSelected ? 'bg-white/15 text-white' : 'bg-slate-100 text-blue-600'}`}>
+                      <RiStethoscopeLine className="text-base" />
+                    </span>
                     <div className="min-w-0">
                       <p className={`text-xs font-extrabold truncate ${isSelected ? 'text-white' : 'text-slate-900'}`}>
                         {getLocalized(s, 'name') || s.name}
@@ -338,7 +340,7 @@ export default function ModulesPage() {
                               {item.badge || "Post-test (Yakuniy baholash)"}
                             </span>
                             <span className="text-[11px] font-bold text-slate-500">
-                              PhD tadqiqoti: O'sish tahlili (Learning Gain)
+                              Boshlang'ich va yakuniy natijalar tahlili
                             </span>
                           </div>
                           <h3 className="text-base sm:text-lg font-black text-slate-900">

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import Layout from '../../components/Layout';
 import api from '../../lib/api';
 import { PASS_THRESHOLD } from '../../lib/constants';
@@ -16,8 +17,6 @@ import {
   RiCheckDoubleLine, RiSpeedLine, RiChatSmile2Line, RiRefreshLine
 } from 'react-icons/ri';
 
-const SPECIALTY_EMOJI = { STOM: '🦷', GEN_MED: '🩺', PED: '👶', NURSING: '💉', FIRST_AID: '🚑' };
-
 export default function TeacherDashboard() {
   const navigate = useNavigate();
   const { t, getLocalized, language } = useLanguage();
@@ -27,12 +26,35 @@ export default function TeacherDashboard() {
   const [selGroup, setSelGroup] = useState('all');
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState('score-desc');
+  const [assignStudent, setAssignStudent] = useState(null);
+  const [selectedGroupId, setSelectedGroupId] = useState('');
+  const [assigning, setAssigning] = useState(false);
 
   const load = () => {
     setLoading(true);
     api.get('/teacher/dashboard').then((r) => setData(r.data)).catch(() => {}).finally(() => setLoading(false));
   };
   useEffect(load, []);
+
+  const assignableGroups = useMemo(() => (data?.groups || []).filter((g) => !g.is_ungrouped && g.id !== 'ungrouped'), [data]);
+
+  const handleAssignSubmit = async () => {
+    if (!assignStudent || !selectedGroupId) return;
+    setAssigning(true);
+    try {
+      await api.post('/teacher/assign-student-group', {
+        student_id: assignStudent.id,
+        group_id: selectedGroupId,
+      });
+      toast.success("Talaba guruhga muvaffaqiyatli biriktirildi!");
+      setAssignStudent(null);
+      load();
+    } catch (err) {
+      toast.error(err.response?.data?.error || t('common.error'));
+    } finally {
+      setAssigning(false);
+    }
+  };
 
   const COMP_LABELS = { grammar: t('comp_grammar'), vocabulary: t('comp_vocabulary'), fluency: t('comp_fluency'), pronunciation: t('comp_pronunciation'), clinical: t('comp_clinical') };
   const fmtDay = (d) => formatDay(d, language);
@@ -112,11 +134,20 @@ export default function TeacherDashboard() {
             </button>
             {groups.map((g) => {
               const active = selGroup === g.id;
+              const isUngrouped = g.is_ungrouped || g.id === 'ungrouped';
               return (
                 <button key={g.id} onClick={() => setSelGroup(g.id)}
-                  className={`shrink-0 flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-bold border transition-all ${active ? 'bg-emerald-600 text-white border-emerald-600 shadow-md shadow-emerald-500/25' : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300'}`}>
-                  <span>{g.specialty?.icon || SPECIALTY_EMOJI[g.specialty?.code] || '🎓'}</span> {g.name}
-                  <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-black ${active ? 'bg-white/20' : 'bg-slate-100 text-slate-600'}`}>{g.student_count}</span>
+                  className={`shrink-0 flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-bold border transition-all ${
+                    active
+                      ? isUngrouped
+                        ? 'bg-amber-600 text-white border-amber-600 shadow-md shadow-amber-500/25'
+                        : 'bg-emerald-600 text-white border-emerald-600 shadow-md shadow-emerald-500/25'
+                      : isUngrouped
+                        ? 'bg-amber-50 text-amber-800 border-amber-200 hover:border-amber-300'
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300'
+                  }`}>
+                  <span>{g.name}</span>
+                  <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold ${active ? 'bg-white/20' : isUngrouped ? 'bg-amber-200/80 text-amber-900' : 'bg-slate-100 text-slate-600'}`}>{g.student_count}</span>
                 </button>
               );
             })}
@@ -260,7 +291,13 @@ export default function TeacherDashboard() {
                             </div>
                           </div>
                         </td>
-                        {!group && <td><span className="badge-standard badge-slate">{s.group_name}</span></td>}
+                        {!group && (
+                          <td>
+                            <span className={`badge-standard ${s.group_id ? 'badge-slate' : 'badge-amber font-bold'}`}>
+                              {s.group_name}
+                            </span>
+                          </td>
+                        )}
                         <td>
                           <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 mb-1"><span>{s.completed_modules} / {s.total_modules} {t('ui_module_short')}</span><span className="tabular text-slate-900">{s.progress_percent}%</span></div>
                           <Progress value={s.progress_percent} tone="bg-emerald-500" height="h-1.5" />
@@ -272,7 +309,18 @@ export default function TeacherDashboard() {
                         <td className="text-slate-500 font-medium whitespace-nowrap">{rel(s.completed_sessions ? s.last_activity : null)}</td>
                         <td className="text-right"><ScoreBadge value={s.average_score} /></td>
                         <td className="text-right">
-                          <button onClick={() => navigate(reportLink(s))} className="btn-secondary-soft text-xs py-1.5 px-3 hover:border-emerald-300 hover:text-emerald-700"><span>{t('ui_report')}</span><RiArrowRightLine /></button>
+                          <div className="flex items-center justify-end gap-2">
+                            {(!s.group_id || s.is_ungrouped) && assignableGroups.length > 0 && (
+                              <button
+                                onClick={() => { setAssignStudent(s); setSelectedGroupId(assignableGroups[0]?.id || ''); }}
+                                className="btn-primary text-xs py-1.5 px-2.5 shadow-none hover:shadow-sm"
+                                title="Guruhga biriktirish"
+                              >
+                                <span>Guruhga biriktirish</span>
+                              </button>
+                            )}
+                            <button onClick={() => navigate(reportLink(s))} className="btn-secondary-soft text-xs py-1.5 px-3 hover:border-emerald-300 hover:text-emerald-700"><span>{t('ui_report')}</span><RiArrowRightLine /></button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -281,6 +329,43 @@ export default function TeacherDashboard() {
               </div>
             )}
           </SectionCard>
+        )}
+
+        {/* ── Assign Student to Group Modal ── */}
+        {assignStudent && (
+          <div className="fixed inset-0 z-[120] bg-slate-950/50 backdrop-blur-[2px] flex items-center justify-center p-4 animate-fade-in" onClick={() => setAssignStudent(null)}>
+            <div className="card-standard w-full max-w-md p-6 animate-scale-in" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+              <h3 className="text-base font-extrabold text-slate-900">Talabani guruhga biriktirish</h3>
+              <p className="text-xs text-slate-500 font-medium mt-1">
+                <strong>{assignStudent.full_name}</strong> ({assignStudent.email}) talabasini qaysi guruhingizga biriktirmoqchisiz?
+              </p>
+              <div className="mt-4">
+                <label className="field-label uppercase tracking-wide">{t('ui_group')}</label>
+                <select
+                  value={selectedGroupId}
+                  onChange={(e) => setSelectedGroupId(e.target.value)}
+                  className="input-standard text-sm"
+                >
+                  {assignableGroups.map((g) => (
+                    <option key={g.id} value={g.id}>{g.name} {g.specialty_name ? `(${g.specialty_name})` : ''}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="mt-5 flex justify-end gap-2">
+                <button type="button" onClick={() => setAssignStudent(null)} className="btn-secondary-soft">
+                  {t('common.cancel')}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAssignSubmit}
+                  disabled={assigning || !selectedGroupId}
+                  className="btn-primary"
+                >
+                  {assigning ? `${t('ui_saving')}...` : 'Biriktirish'}
+                </button>
+              </div>
+            </div>
+          </div>
         )}
       </div>
     </Layout>

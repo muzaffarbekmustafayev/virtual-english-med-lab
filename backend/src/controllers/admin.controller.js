@@ -16,7 +16,7 @@ const getOverview = async (req, res) => {
   try {
     const [studentsCount, teachersCount, adminsCount, modulesCount, completedConvsCount,
            grammarCount, vocabCount, phraseCount, testCount, forumCount] = await Promise.all([
-      User.count({ where: { role: 'student' } }),
+      User.count({ where: { role: { [Op.in]: ['student', 'student_all'] } } }),
       User.count({ where: { role: 'teacher' } }),
       User.count({ where: { role: 'admin' } }),
       Module.count(),
@@ -32,7 +32,7 @@ const getOverview = async (req, res) => {
       TeacherGroup.findAll({ attributes: ['teacher_id', 'group_id'] }),
       User.findAll({ where: { role: 'teacher' }, attributes: ['id', 'full_name', 'specialty_id'] }),
       User.findAll({
-        where: { role: 'student' },
+        where: { role: { [Op.in]: ['student', 'student_all'] } },
         attributes: ['id', 'full_name', 'email', 'specialty_id', 'group_id', 'created_at'],
         include: [
           {
@@ -435,6 +435,9 @@ const updateUser = async (req, res) => {
 // ── DELETE /api/admin/users/:id ──────────────────────────────
 const deleteUser = async (req, res) => {
   try {
+    if (Number(req.params.id) === req.user.id) {
+      return res.status(400).json({ error: 'O\'zingizning hisobingizni o\'chira olmaysiz' });
+    }
     const user = await User.findByPk(req.params.id);
     if (!user) return res.status(404).json({ error: 'Foydalanuvchi topilmadi' });
     await user.destroy();
@@ -460,9 +463,17 @@ const getSpecialties = async (req, res) => {
 };
 const createSpecialty = async (req, res) => {
   try {
-    const { name } = req.body;
-    if (!name) return res.status(400).json({ error: 'Mutaxassislik nomi majburiy' });
-    const s = await Specialty.create({ name });
+    const { name, name_uz, name_ru, name_en, code, icon } = req.body;
+    const cleanName = (name || name_uz || name_en || '').trim();
+    if (!cleanName) return res.status(400).json({ error: 'Mutaxassislik nomi majburiy' });
+    const s = await Specialty.create({
+      name: cleanName,
+      name_uz: (name_uz || cleanName).trim(),
+      ...(name_ru ? { name_ru: name_ru.trim() } : {}),
+      ...(name_en ? { name_en: name_en.trim() } : {}),
+      ...(code ? { code: code.trim().toUpperCase() } : {}),
+      ...(icon ? { icon } : {}),
+    });
     res.status(201).json(s);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -470,7 +481,8 @@ const createSpecialty = async (req, res) => {
 };
 const deleteSpecialty = async (req, res) => {
   try {
-    await Specialty.destroy({ where: { id: req.params.id } });
+    const deleted = await Specialty.destroy({ where: { id: req.params.id } });
+    if (!deleted) return res.status(404).json({ error: 'Topilmadi' });
     res.json({ message: 'O\'chirildi' });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -480,7 +492,9 @@ const updateSpecialty = async (req, res) => {
   try {
     const s = await Specialty.findByPk(req.params.id);
     if (!s) return res.status(404).json({ error: 'Topilmadi' });
-    await s.update({ name: req.body.name });
+    const cleanName = (req.body.name || '').trim();
+    if (!cleanName) return res.status(400).json({ error: 'Mutaxassislik nomi majburiy' });
+    await s.update({ name: cleanName, name_uz: req.body.name_uz || cleanName });
     res.json(s);
   } catch (err) { res.status(500).json({ error: err.message }); }
 };
@@ -585,16 +599,57 @@ const assignStudentGroup = async (req, res) => {
 
 // ── MODULES ──────────────────────────────────────────────────
 const getModules = async (req, res) => {
-  const mods = await Module.findAll({
-    include: [{ model: Specialty, as: 'specialty', attributes: ['id', 'name'] }],
-    order: [['order_index', 'ASC']],
-  });
-  res.json(mods);
+  try {
+    const mods = await Module.findAll({
+      include: [{ model: Specialty, as: 'specialty', attributes: ['id', 'name'] }],
+      order: [['order_index', 'ASC']],
+    });
+    res.json(mods);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+};
+
+const MODULE_FIELDS = [
+  'specialty_id', 'title', 'title_uz', 'title_ru', 'title_en',
+  'description', 'description_uz', 'description_ru', 'description_en',
+  'patient_context', 'final_challenge_context', 'order_index',
+  'grammar_focus', 'reference_dialogue',
+];
+const GRAMMAR_FIELDS = [
+  'module_id', 'title', 'title_uz', 'title_ru', 'title_en',
+  'rule_explanation', 'rule_explanation_uz', 'rule_explanation_ru', 'rule_explanation_en',
+  'structure_pattern', 'structure_pattern_uz', 'structure_pattern_ru', 'structure_pattern_en',
+  'examples', 'common_mistakes', 'step_order',
+];
+const VOCAB_FIELDS = [
+  'module_id', 'word', 'translation', 'translation_uz', 'translation_ru', 'translation_en',
+  'definition', 'definition_uz', 'definition_ru', 'definition_en',
+  'example', 'pronunciation', 'audio_url',
+];
+const PHRASE_FIELDS = [
+  'module_id', 'category', 'phrase', 'hint_uz', 'hint_ru', 'hint_en',
+  'translation_uz', 'translation_ru', 'translation_en', 'pronunciation',
+  'patient_response', 'patient_response_uz', 'patient_response_ru', 'step_order',
+];
+const TEST_FIELDS = [
+  'module_id', 'question', 'question_uz', 'question_ru', 'question_en',
+  'option_a', 'option_a_uz', 'option_a_ru', 'option_a_en',
+  'option_b', 'option_b_uz', 'option_b_ru', 'option_b_en',
+  'option_c', 'option_c_uz', 'option_c_ru', 'option_c_en',
+  'option_d', 'option_d_uz', 'option_d_ru', 'option_d_en',
+  'correct_option', 'explanation', 'explanation_uz', 'explanation_ru', 'explanation_en',
+];
+
+const pickFields = (body, allowed) => {
+  const out = {};
+  for (const key of allowed) {
+    if (body && body[key] !== undefined) out[key] = body[key];
+  }
+  return out;
 };
 
 const createModule = async (req, res) => {
   try {
-    const m = await Module.create(req.body);
+    const m = await Module.create(pickFields(req.body, MODULE_FIELDS));
     res.status(201).json(m);
   } catch (err) { res.status(500).json({ error: err.message }); }
 };
@@ -603,109 +658,148 @@ const updateModule = async (req, res) => {
   try {
     const m = await Module.findByPk(req.params.id);
     if (!m) return res.status(404).json({ error: 'Topilmadi' });
-    await m.update(req.body);
+    await m.update(pickFields(req.body, MODULE_FIELDS));
     res.json(m);
   } catch (err) { res.status(500).json({ error: err.message }); }
 };
 
 const deleteModule = async (req, res) => {
-  await Module.destroy({ where: { id: req.params.id } });
-  res.json({ message: 'O\'chirildi' });
+  try {
+    const deleted = await Module.destroy({ where: { id: req.params.id } });
+    if (!deleted) return res.status(404).json({ error: 'Topilmadi' });
+    res.json({ message: 'O\'chirildi' });
+  } catch (err) { res.status(500).json({ error: err.message }); }
 };
 
 // ── GRAMMAR ──────────────────────────────────────────────────
 const getGrammar = async (req, res) => {
-  const { module_id } = req.query;
-  const where = module_id ? { module_id } : {};
-  const g = await Grammar.findAll({ where, order: [['step_order', 'ASC'], ['id', 'ASC']] });
-  const parsed = g.map(item => {
-    const obj = item.toJSON ? item.toJSON() : { ...item };
-    if (typeof obj.examples === 'string') {
-      try { obj.examples = JSON.parse(obj.examples); } catch (_) { obj.examples = []; }
-    }
-    if (typeof obj.common_mistakes === 'string') {
-      try { obj.common_mistakes = JSON.parse(obj.common_mistakes); } catch (_) { obj.common_mistakes = []; }
-    }
-    return obj;
-  });
-  res.json(parsed);
+  try {
+    const { module_id } = req.query;
+    const where = module_id ? { module_id } : {};
+    const g = await Grammar.findAll({ where, order: [['step_order', 'ASC'], ['id', 'ASC']] });
+    const parsed = g.map(item => {
+      const obj = item.toJSON ? item.toJSON() : { ...item };
+      if (typeof obj.examples === 'string') {
+        try { obj.examples = JSON.parse(obj.examples); } catch (_) { obj.examples = []; }
+      }
+      if (typeof obj.common_mistakes === 'string') {
+        try { obj.common_mistakes = JSON.parse(obj.common_mistakes); } catch (_) { obj.common_mistakes = []; }
+      }
+      return obj;
+    });
+    res.json(parsed);
+  } catch (err) { res.status(500).json({ error: err.message }); }
 };
 const createGrammar = async (req, res) => {
-  const g = await Grammar.create(req.body);
-  res.status(201).json(g);
+  try {
+    const g = await Grammar.create(pickFields(req.body, GRAMMAR_FIELDS));
+    res.status(201).json(g);
+  } catch (err) { res.status(500).json({ error: err.message }); }
 };
 const updateGrammar = async (req, res) => {
-  const g = await Grammar.findByPk(req.params.id);
-  if (!g) return res.status(404).json({ error: 'Topilmadi' });
-  await g.update(req.body);
-  res.json(g);
+  try {
+    const g = await Grammar.findByPk(req.params.id);
+    if (!g) return res.status(404).json({ error: 'Topilmadi' });
+    await g.update(pickFields(req.body, GRAMMAR_FIELDS));
+    res.json(g);
+  } catch (err) { res.status(500).json({ error: err.message }); }
 };
 const deleteGrammar = async (req, res) => {
-  await Grammar.destroy({ where: { id: req.params.id } });
-  res.json({ message: 'O\'chirildi' });
+  try {
+    const deleted = await Grammar.destroy({ where: { id: req.params.id } });
+    if (!deleted) return res.status(404).json({ error: 'Topilmadi' });
+    res.json({ message: 'O\'chirildi' });
+  } catch (err) { res.status(500).json({ error: err.message }); }
 };
 
 // ── VOCABULARY ───────────────────────────────────────────────
 const getVocabulary = async (req, res) => {
-  const { module_id } = req.query;
-  const where = module_id ? { module_id } : {};
-  const v = await Vocabulary.findAll({ where, order: [['id', 'ASC']] });
-  res.json(v);
+  try {
+    const { module_id } = req.query;
+    const where = module_id ? { module_id } : {};
+    const v = await Vocabulary.findAll({ where, order: [['id', 'ASC']] });
+    res.json(v);
+  } catch (err) { res.status(500).json({ error: err.message }); }
 };
 const createVocabulary = async (req, res) => {
-  const v = await Vocabulary.create(req.body);
-  res.status(201).json(v);
+  try {
+    const v = await Vocabulary.create(pickFields(req.body, VOCAB_FIELDS));
+    res.status(201).json(v);
+  } catch (err) { res.status(500).json({ error: err.message }); }
 };
 const updateVocabulary = async (req, res) => {
-  const v = await Vocabulary.findByPk(req.params.id);
-  if (!v) return res.status(404).json({ error: 'Topilmadi' });
-  await v.update(req.body); res.json(v);
+  try {
+    const v = await Vocabulary.findByPk(req.params.id);
+    if (!v) return res.status(404).json({ error: 'Topilmadi' });
+    await v.update(pickFields(req.body, VOCAB_FIELDS)); res.json(v);
+  } catch (err) { res.status(500).json({ error: err.message }); }
 };
 const deleteVocabulary = async (req, res) => {
-  await Vocabulary.destroy({ where: { id: req.params.id } });
-  res.json({ message: 'O\'chirildi' });
+  try {
+    const deleted = await Vocabulary.destroy({ where: { id: req.params.id } });
+    if (!deleted) return res.status(404).json({ error: 'Topilmadi' });
+    res.json({ message: 'O\'chirildi' });
+  } catch (err) { res.status(500).json({ error: err.message }); }
 };
 
 // ── PHRASEBOOK ───────────────────────────────────────────────
 const getPhrasebook = async (req, res) => {
-  const { module_id } = req.query;
-  const where = module_id ? { module_id } : {};
-  const p = await Phrasebook.findAll({ where, order: [['step_order', 'ASC']] });
-  res.json(p);
+  try {
+    const { module_id } = req.query;
+    const where = module_id ? { module_id } : {};
+    const p = await Phrasebook.findAll({ where, order: [['step_order', 'ASC']] });
+    res.json(p);
+  } catch (err) { res.status(500).json({ error: err.message }); }
 };
 const createPhrase = async (req, res) => {
-  const p = await Phrasebook.create(req.body);
-  res.status(201).json(p);
+  try {
+    const p = await Phrasebook.create(pickFields(req.body, PHRASE_FIELDS));
+    res.status(201).json(p);
+  } catch (err) { res.status(500).json({ error: err.message }); }
 };
 const updatePhrase = async (req, res) => {
-  const p = await Phrasebook.findByPk(req.params.id);
-  if (!p) return res.status(404).json({ error: 'Topilmadi' });
-  await p.update(req.body); res.json(p);
+  try {
+    const p = await Phrasebook.findByPk(req.params.id);
+    if (!p) return res.status(404).json({ error: 'Topilmadi' });
+    await p.update(pickFields(req.body, PHRASE_FIELDS)); res.json(p);
+  } catch (err) { res.status(500).json({ error: err.message }); }
 };
 const deletePhrase = async (req, res) => {
-  await Phrasebook.destroy({ where: { id: req.params.id } });
-  res.json({ message: 'O\'chirildi' });
+  try {
+    const deleted = await Phrasebook.destroy({ where: { id: req.params.id } });
+    if (!deleted) return res.status(404).json({ error: 'Topilmadi' });
+    res.json({ message: 'O\'chirildi' });
+  } catch (err) { res.status(500).json({ error: err.message }); }
 };
 
 // ── TESTS / QUIZZES ──────────────────────────────────────────
 const getTests = async (req, res) => {
-  const { module_id } = req.query;
-  const where = module_id ? { module_id } : {};
-  const t = await Test.findAll({ where, order: [['id', 'ASC']] });
-  res.json(t);
+  try {
+    const { module_id } = req.query;
+    const where = module_id ? { module_id } : {};
+    const t = await Test.findAll({ where, order: [['id', 'ASC']] });
+    res.json(t);
+  } catch (err) { res.status(500).json({ error: err.message }); }
 };
 const createTest = async (req, res) => {
-  const t = await Test.create(req.body);
-  res.status(201).json(t);
+  try {
+    const t = await Test.create(pickFields(req.body, TEST_FIELDS));
+    res.status(201).json(t);
+  } catch (err) { res.status(500).json({ error: err.message }); }
 };
 const updateTest = async (req, res) => {
-  const t = await Test.findByPk(req.params.id);
-  if (!t) return res.status(404).json({ error: 'Topilmadi' });
-  await t.update(req.body); res.json(t);
+  try {
+    const t = await Test.findByPk(req.params.id);
+    if (!t) return res.status(404).json({ error: 'Topilmadi' });
+    await t.update(pickFields(req.body, TEST_FIELDS)); res.json(t);
+  } catch (err) { res.status(500).json({ error: err.message }); }
 };
 const deleteTest = async (req, res) => {
-  await Test.destroy({ where: { id: req.params.id } });
-  res.json({ message: 'O\'chirildi' });
+  try {
+    const deleted = await Test.destroy({ where: { id: req.params.id } });
+    if (!deleted) return res.status(404).json({ error: 'Topilmadi' });
+    res.json({ message: 'O\'chirildi' });
+  } catch (err) { res.status(500).json({ error: err.message }); }
 };
 
 module.exports = {

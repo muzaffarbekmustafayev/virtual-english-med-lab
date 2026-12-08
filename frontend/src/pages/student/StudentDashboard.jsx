@@ -5,7 +5,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useLanguage } from "../../contexts/LanguageContext";
 import api from "../../lib/api";
 import { PASS_THRESHOLD } from "../../lib/constants";
-import { NoSpecialtyBanner } from "../../components/ui";
+import { NoSpecialtyBanner, NoGroupBanner } from "../../components/ui";
 import {
   RiBookOpenLine, RiTrophyLine, RiCheckboxCircleLine, RiBarChartLine,
   RiArrowRightLine, RiTimeLine, RiSparklingLine, RiStethoscopeLine,
@@ -71,6 +71,7 @@ export default function StudentDashboard() {
     <Layout>
       <div className="space-y-5 sm:space-y-6 max-w-7xl mx-auto">
         <NoSpecialtyBanner user={user} onChoose={() => navigate('/student/profile?tab=settings')} />
+        <NoGroupBanner user={user} onChoose={() => navigate('/student/profile?tab=settings')} />
 
         {/* ── 1. Hero Welcome & Diagnostic Banner ── */}
         <div className="card-hero p-5 sm:p-7">
@@ -87,7 +88,7 @@ export default function StudentDashboard() {
               </div>
               
               <h1 className="text-2xl sm:text-[1.9rem] font-extrabold text-slate-900 tracking-tight leading-tight">
-                {t('student.dashboard.greeting', { name: user?.full_name?.split(' ')[0] || t('ui_student_placeholder') })} 👋
+                {t('student.dashboard.greeting', { name: user?.full_name?.split(' ')[0] || t('ui_student_placeholder') })}
               </h1>
               <p className="text-xs sm:text-sm text-slate-500 font-medium mt-1.5 leading-relaxed">
                 {t('student.dashboard.subtitle')}
@@ -109,37 +110,37 @@ export default function StudentDashboard() {
 
         {/* ── Pre-Test Prompt / Notice / Growth Analysis Widget ── */}
         {data?.has_pre_test === false ? (
-          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 text-white p-6 sm:p-7 shadow-xl shadow-blue-500/20 border border-blue-400/30">
+          <div className="rounded-2xl bg-blue-700 text-white p-6 sm:p-7 border border-blue-800 shadow-sm">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div className="flex items-start gap-4">
-                <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-2xl shrink-0">
+                <div className="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center text-xl shrink-0">
                   <RiSparklingLine className="text-amber-300" />
                 </div>
                 <div>
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 text-white text-[11px] font-bold mb-1 border border-white/20">
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-white text-[11px] font-semibold mb-1">
                     Boshlang'ich bosqich
                   </div>
                   <h3 className="text-lg sm:text-xl font-bold">
                     Dastlabki bilim darajasini aniqlovchi Pre-test
                   </h3>
                   <p className="text-xs sm:text-sm text-blue-100 max-w-xl mt-1 leading-relaxed">
-                    O'quv modullarini boshlashdan avval dastlabki bilim darajangizni aniqlash uchun qisqa Pre-test topshirishingiz lozim. Bu natija kurs yakunidagi o'sishingizni tahlil qilish uchun asos bo'ladi.
+                    Modullarni boshlashdan avval dastlabki bilim darajangizni aniqlash uchun qisqa Pre-test topshiring. Bu natija kurs yakunidagi o'sishingizni tahlil qilish uchun asos bo'ladi.
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => navigate('/student/pre-test')}
-                className="px-6 py-3 rounded-2xl bg-white text-blue-700 font-bold text-sm hover:bg-blue-50 transition-all shrink-0 shadow-sm flex items-center gap-2 hover:scale-[1.02] active:scale-[0.98]"
+                className="px-5 py-2.5 rounded-xl bg-white text-blue-800 font-bold text-sm hover:bg-blue-50 transition-colors shrink-0 flex items-center gap-2"
               >
                 Pre-testni topshirish <RiArrowRightLine />
               </button>
             </div>
           </div>
         ) : data?.growth_analysis?.has_both ? (
-          <div className="bg-white rounded-3xl p-6 sm:p-7 border border-indigo-200/80 shadow-sm space-y-4 bg-gradient-to-br from-white via-indigo-50/20 to-emerald-50/20">
+          <div className="bg-white rounded-2xl p-6 sm:p-7 border border-slate-200 shadow-xs space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-xl font-bold">
+                <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center text-xl font-bold">
                   <RiLineChartLine />
                 </div>
                 <div>
@@ -147,7 +148,7 @@ export default function StudentDashboard() {
                     O'sish va Dinamika Tahlili (Pre vs Post-test)
                   </h3>
                   <p className="text-xs text-slate-500">
-                    PhD tajriba-sinovi ilmiy o'sish ko'rsatkichi (Learning Gain)
+                    Boshlang'ich va yakuniy test natijalari bo'yicha o'sish ko'rsatkichi
                   </p>
                 </div>
               </div>

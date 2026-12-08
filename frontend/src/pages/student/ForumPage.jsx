@@ -5,12 +5,11 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import api from '../../lib/api';
 import toast from 'react-hot-toast';
 import {
-  RiSendPlane2Fill, RiChatSmile2Line, RiUser3Line,
-  RiUserStarLine, RiWifiLine,
+  RiSendPlane2Fill, RiChatSmile2Line,
+  RiWifiLine,
   RiHashtag, RiPushpin2Line,
-  RiMicLine, RiStopCircleLine,
-  RiCloseLine, RiStethoscopeLine, RiBookOpenLine,
-  RiMegaphoneLine, RiVolumeUpLine
+  RiMicLine,
+  RiCloseLine, RiReplyLine, RiAttachment2, RiFileTextLine
 } from 'react-icons/ri';
 
 // Backend /uploads ni o'zi xizmat qiladi; API boshqa hostda bo'lsa (VITE_API_URL absolyut) — o'sha hostdan olinadi
@@ -29,6 +28,7 @@ export default function ForumPage() {
   const [messages, setMessages]           = useState([]);
   const [text, setText]                   = useState('');
   const [replyingTo, setReplyingTo]       = useState(null);
+  const [attachment, setAttachment]       = useState(null);
   const [loading, setLoading]             = useState(false);
 
   // Audio recording state
@@ -38,6 +38,7 @@ export default function ForumPage() {
   const mediaRecorderRef = useRef(null);
   const audioChunksRef    = useRef([]);
   const timerRef          = useRef(null);
+  const fileInputRef      = useRef(null);
 
   const bottomRef = useRef(null);
 
@@ -56,9 +57,10 @@ export default function ForumPage() {
   }, []);
 
   const ROLE_CONFIG = {
-    student: { badge: 'badge-blue', label: t('role_student') },
-    teacher: { badge: 'badge-emerald', label: t('role_teacher') },
-    admin:   { badge: 'badge-purple', label: t('role_admin') },
+    student:     { badge: 'badge-blue', label: t('role_student') },
+    student_all: { badge: 'badge-blue', label: t('role_student_all') || t('role_student') },
+    teacher:     { badge: 'badge-emerald', label: t('role_teacher') },
+    admin:       { badge: 'badge-purple', label: t('role_admin') },
   };
 
   const loadMessages = (channel = activeChannel) => {
@@ -127,7 +129,7 @@ export default function ForumPage() {
   };
 
   const send = async () => {
-    if (!text.trim() && !audioBlob) return;
+    if (!text.trim() && !audioBlob && !attachment) return;
     setLoading(true);
     try {
       const formData = new FormData();
@@ -135,6 +137,7 @@ export default function ForumPage() {
       if (text.trim()) formData.append('message_text', text.trim());
       if (replyingTo) formData.append('reply_to_id', replyingTo.id);
       if (audioBlob) formData.append('voice', audioBlob, 'voice_message.webm');
+      if (attachment) formData.append('file', attachment);
 
       await api.post('/teacher/forum/messages', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
@@ -143,6 +146,7 @@ export default function ForumPage() {
       setText('');
       setReplyingTo(null);
       setAudioBlob(null);
+      setAttachment(null);
       setRecordingTime(0);
       loadMessages(activeChannel);
     } catch (err) {
@@ -152,12 +156,24 @@ export default function ForumPage() {
     }
   };
 
+  const handleTogglePin = async (msgId) => {
+    try {
+      await api.put(`/teacher/forum/messages/${msgId}/pin`);
+      loadMessages(activeChannel);
+    } catch (err) {
+      toast.error(err.response?.data?.error || t('common.error'));
+    }
+  };
+
   const handleKey = (e) => {
+    if (e.nativeEvent?.isComposing) return;
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       send();
     }
   };
+
+  const canPin = user?.role === 'teacher' || user?.role === 'admin';
 
   const pinnedMessages = messages.filter(m => m.is_pinned);
 
@@ -260,6 +276,26 @@ export default function ForumPage() {
                           <span className="text-[10px] text-slate-400">
                             {new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </span>
+                          <button
+                            type="button"
+                            onClick={() => setReplyingTo(m)}
+                            className="text-slate-400 hover:text-blue-600 p-0.5 rounded"
+                            title="Javob qaytarish"
+                            aria-label="Javob qaytarish"
+                          >
+                            <RiReplyLine className="text-xs" />
+                          </button>
+                          {canPin && (
+                            <button
+                              type="button"
+                              onClick={() => handleTogglePin(m.id)}
+                              className={`p-0.5 rounded ${m.is_pinned ? 'text-amber-600' : 'text-slate-400 hover:text-amber-600'}`}
+                              title={m.is_pinned ? 'Pinni olib tashlash' : 'Xabarni qadash'}
+                              aria-label={m.is_pinned ? 'Unpin' : 'Pin'}
+                            >
+                              <RiPushpin2Line className="text-xs" />
+                            </button>
+                          )}
                         </div>
 
                         <div className={`p-3.5 rounded-2xl text-xs leading-relaxed shadow-2xs ${
@@ -267,10 +303,20 @@ export default function ForumPage() {
                             ? 'bg-blue-600 text-white rounded-tr-xs'
                             : 'bg-white border border-slate-200 text-slate-800 rounded-tl-xs'
                         }`}>
+                          {m.parent && (
+                            <div className={`mb-2 px-2.5 py-1.5 rounded-xl text-[11px] border-l-2 ${
+                              isMe ? 'bg-blue-700/60 border-blue-200 text-blue-50' : 'bg-slate-50 border-slate-300 text-slate-600'
+                            }`}>
+                              <span className="font-bold block">{m.parent.sender?.full_name || 'Foydalanuvchi'}</span>
+                              <span className="line-clamp-2">{m.parent.message_text || 'Media xabar'}</span>
+                            </div>
+                          )}
                           {m.message_text && <p className="whitespace-pre-wrap font-medium">{m.message_text}</p>}
 
                           {m.file_url && (
-                            <a href={fileUrl(m.file_url)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs font-bold underline underline-offset-2 opacity-90 hover:opacity-100 mt-1">📎 {m.file_url.split("/").pop()}</a>
+                            <a href={fileUrl(m.file_url)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs font-bold underline underline-offset-2 opacity-90 hover:opacity-100 mt-1">
+                              <RiFileTextLine /> {m.file_url.split("/").pop()}
+                            </a>
                           )}
                           {(m.audio_url || m.voice_url) && (
                             <div className="mt-2 pt-2 border-t border-white/20 flex items-center gap-2">
@@ -288,10 +334,40 @@ export default function ForumPage() {
 
             {/* Input Bar */}
             <div className="p-3 border-t border-slate-100 bg-white space-y-2">
+              {replyingTo && (
+                <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900">
+                  <div className="min-w-0">
+                    <span className="font-bold mr-1.5">{replyingTo.sender?.full_name}:</span>
+                    <span className="truncate text-blue-700">{replyingTo.message_text || 'Media'}</span>
+                  </div>
+                  <button type="button" onClick={() => setReplyingTo(null)} className="text-blue-600 hover:text-blue-900 p-0.5" aria-label="Bekor qilish">
+                    <RiCloseLine />
+                  </button>
+                </div>
+              )}
+
+              {audioBlob && !isRecording && (
+                <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+                  <span>Ovozli xabar tayyor ({formatSeconds(recordingTime)})</span>
+                  <button type="button" onClick={() => { setAudioBlob(null); setRecordingTime(0); }} className="text-emerald-700 hover:text-rose-700 font-semibold">
+                    O'chirish
+                  </button>
+                </div>
+              )}
+
+              {attachment && (
+                <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800">
+                  <span className="inline-flex items-center gap-1.5 truncate"><RiFileTextLine className="text-blue-600 shrink-0" /> {attachment.name}</span>
+                  <button type="button" onClick={() => { setAttachment(null); if (fileInputRef.current) fileInputRef.current.value = ''; }} className="text-slate-500 hover:text-rose-700 p-0.5">
+                    <RiCloseLine />
+                  </button>
+                </div>
+              )}
+
               {isRecording ? (
-                <div className="flex items-center justify-between p-2 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 animate-pulse">
+                <div className="flex items-center justify-between p-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700">
                   <div className="flex items-center gap-2 text-xs font-bold">
-                    <span className="w-2.5 h-2.5 rounded-full bg-rose-600 animate-ping" />
+                    <span className="w-2 h-2 rounded-full bg-rose-600" />
                     <span>Ovoz yozilmoqda: {formatSeconds(recordingTime)}</span>
                   </div>
                   <div className="flex items-center gap-2">
@@ -303,7 +379,7 @@ export default function ForumPage() {
                     </button>
                     <button
                       onClick={stopRecording}
-                      className="px-3 py-1 text-xs font-bold text-white bg-rose-600 rounded-lg shadow-xs"
+                      className="px-3 py-1 text-xs font-bold text-white bg-rose-600 rounded-lg"
                     >
                       To'xtatish & Saqlash
                     </button>
@@ -311,10 +387,29 @@ export default function ForumPage() {
                 </div>
               ) : (
                 <div className="flex items-center gap-2">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    className="hidden"
+                    accept="image/*,.pdf,.doc,.docx,.txt,audio/*"
+                    onChange={(e) => setAttachment(e.target.files?.[0] || null)}
+                  />
                   <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="p-2.5 rounded-xl bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-600 transition-colors cursor-pointer"
+                    title="Fayl biriktirish"
+                    aria-label="Fayl biriktirish"
+                  >
+                    <RiAttachment2 className="text-base" />
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={startRecording}
                     className="p-2.5 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-600 transition-colors cursor-pointer"
                     title={t('forum_record_voice')}
+                    aria-label={t('forum_record_voice')}
                   >
                     <RiMicLine className="text-base" />
                   </button>
@@ -329,9 +424,11 @@ export default function ForumPage() {
                   />
 
                   <button
+                    type="button"
                     onClick={send}
-                    disabled={loading || (!text.trim() && !audioBlob)}
-                    className="p-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white transition-all shadow-xs disabled:opacity-40 cursor-pointer"
+                    disabled={loading || (!text.trim() && !audioBlob && !attachment)}
+                    className="p-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white transition-colors disabled:opacity-40 cursor-pointer"
+                    aria-label="Yuborish"
                   >
                     <RiSendPlane2Fill className="text-base" />
                   </button>

@@ -11,8 +11,6 @@ import {
   RiShieldCheckLine, RiUserStarLine, RiStethoscopeLine
 } from 'react-icons/ri';
 
-const SPECIALTY_EMOJI = { STOM: '🦷', GEN_MED: '🩺', PED: '👶', NURSING: '💉', FIRST_AID: '🚑' };
-
 export default function Layout({ children, contentClass = '' }) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -41,7 +39,6 @@ export default function Layout({ children, contentClass = '' }) {
 
   const role = user?.role || 'student';
   const specialtyName = getLocalized(user?.specialty, 'name') || user?.specialty?.name || '';
-  const specialtyEmoji = user?.specialty?.icon || SPECIALTY_EMOJI[user?.specialty?.code] || '🩺';
 
   const PORTAL = {
     student:     { label: t('header_student_portal'), icon: RiStethoscopeLine, cls: 'bg-blue-50 text-blue-700 border-blue-200/80' },
@@ -101,9 +98,9 @@ export default function Layout({ children, contentClass = '' }) {
               <span className="truncate max-w-[140px] sm:max-w-none">{PORTAL.label}</span>
             </span>
 
-            {role === 'student' && specialtyName && (
-              <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200/80 truncate max-w-[220px]">
-                <span>{specialtyEmoji}</span>
+            {(role === 'student' || role === 'student_all') && specialtyName && (
+              <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200/80 truncate max-w-[220px]">
+                <RiStethoscopeLine className="text-slate-500 shrink-0" />
                 <span className="truncate">{specialtyName}</span>
               </span>
             )}

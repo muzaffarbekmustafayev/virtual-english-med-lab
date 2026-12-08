@@ -27,7 +27,7 @@ export default function LoginPage() {
       const user = await login(form.email.trim(), form.password);
       toast.success(`${t('auth.welcome_back')}, ${user.full_name || ''}!`);
       const targetRole = user.role === 'student_all' ? 'student' : user.role;
-      navigate(`/${targetRole}/dashboard`, { replace: true });
+      navigate(targetRole === 'admin' ? '/admin/overview' : `/${targetRole}/dashboard`, { replace: true });
     } catch (err) {
       const msg = err.response?.data?.error || t('auth.invalid_creds');
       setError(msg);
@@ -65,7 +65,8 @@ export default function LoginPage() {
               value={form.email}
               onChange={(e) => setForm({ ...form, email: e.target.value })}
               required
-              className="input-standard has-icon-left py-3.5 bg-slate-50 focus:bg-white"
+              aria-invalid={Boolean(error)}
+              className="input-standard has-icon-left py-3.5 bg-white"
             />
           </div>
         </div>

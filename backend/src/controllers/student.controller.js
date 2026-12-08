@@ -301,8 +301,9 @@ const getModuleProgress = async (req, res) => {
     });
     if (!currentModule) return res.status(404).json({ error: 'Modul topilmadi' });
 
-    const { unlocked } = await checkModuleUnlocked(req.user.id, req.user.specialty_id, currentModule);
-    if (!unlocked) return res.status(403).json({ error: 'Modul qulflangan. Avvalgi modullarni kamida 60% ga yakunlang.' });
+    const specialtyId = req.user.role === 'student_all' ? currentModule.specialty_id : (req.user.specialty_id || currentModule.specialty_id);
+    const { unlocked } = await checkModuleUnlocked(req.user.id, specialtyId, currentModule);
+    if (!unlocked && req.user.role !== 'student_all') return res.status(403).json({ error: 'Modul qulflangan. Avvalgi modullarni kamida 60% ga yakunlang.' });
 
     const lastConversation = await Conversation.findOne({
       where: { student_id: req.user.id, module_id: req.params.id, status: 'completed' },
@@ -456,7 +457,7 @@ const startConversation = async (req, res) => {
     // Attempt type ga qarab tegishli kontekstni tanlash
     const patientContext =
       attempt_type === 'final_challenge'
-        ? module.final_challenge_context
+        ? (module.final_challenge_context || module.patient_context)
         : module.patient_context;
 
     // Generate specific scenario for this session
@@ -932,25 +933,27 @@ const getDashboard = async (req, res) => {
 
     const moduleIds = modules.map(m => m.id);
 
-    // Get all completed module results
-    const moduleResults = await ModuleResult.findAll({
-      where: {
-        student_id: req.user.id,
-        module_id: { [Op.in]: moduleIds }
-      }
-    });
-
-    // Get all completed conversations within student specialty
-    const allConvs = await Conversation.findAll({
-      where: {
-        student_id: req.user.id,
-        module_id: { [Op.in]: moduleIds },
-        status: 'completed',
-        overall_score: { [Op.gt]: 0 }
-      },
-      order: [['created_at', 'DESC']],
-      include: [{ model: Module, as: 'module', attributes: ['title', 'title_uz', 'title_ru', 'title_en', 'order_index'] }],
-    });
+    // Get all completed module results & conversations within student specialty
+    const [moduleResults, allConvs] = moduleIds.length > 0
+      ? await Promise.all([
+          ModuleResult.findAll({
+            where: {
+              student_id: req.user.id,
+              module_id: { [Op.in]: moduleIds }
+            }
+          }),
+          Conversation.findAll({
+            where: {
+              student_id: req.user.id,
+              module_id: { [Op.in]: moduleIds },
+              status: 'completed',
+              overall_score: { [Op.gt]: 0 }
+            },
+            order: [['created_at', 'DESC']],
+            include: [{ model: Module, as: 'module', attributes: ['title', 'title_uz', 'title_ru', 'title_en', 'order_index'] }],
+          })
+        ])
+      : [[], []];
 
     // Count unique completed modules (where score >= PASS_THRESHOLD)
     const passedModuleIds = new Set();
@@ -1294,16 +1297,25 @@ const getCurriculum = async (req, res) => {
   }
 };
 
+const resolveExamSpecialtyId = (req) => {
+  if (req.user.role === 'student_all' && (req.query?.specialty_id || req.body?.specialty_id)) {
+    const parsed = parseInt(req.query?.specialty_id || req.body?.specialty_id, 10);
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  return req.user.specialty_id || 1;
+};
+
 // ── GET /api/student/exams/:examType ────────────────────────
 // Muayyan imtihon tafsilotlari (qoidalar, qamrov, ssenariy xulosasi)
 const getExamDetails = async (req, res) => {
   try {
     const { examType } = req.params;
-    const specialty = await Specialty.findByPk(req.user.specialty_id);
+    const activeSpecialtyId = resolveExamSpecialtyId(req);
+    const specialty = await Specialty.findByPk(activeSpecialtyId);
     const specialtyCode = normalizeSpecialtyCode(specialty ? (specialty.code || specialty.name_uz || specialty.name) : 'GEN_MED');
 
     const modules = await Module.findAll({
-      where: { specialty_id: req.user.specialty_id },
+      where: { specialty_id: activeSpecialtyId },
       order: [['order_index', 'ASC']],
       attributes: ['id', 'title', 'title_uz', 'title_ru', 'title_en', 'order_index'],
     });
@@ -1336,7 +1348,7 @@ const getExamDetails = async (req, res) => {
     const examResult = await ExamResult.findOne({
       where: {
         student_id: req.user.id,
-        specialty_id: req.user.specialty_id,
+        specialty_id: activeSpecialtyId,
         exam_type: examType
       }
     });
@@ -1344,6 +1356,7 @@ const getExamDetails = async (req, res) => {
     res.json({
       exam: ms,
       specialty: {
+        id: activeSpecialtyId,
         code: specialtyCode,
         name: specialty?.name_uz || specialty?.name
       },
@@ -1362,11 +1375,12 @@ const getExamDetails = async (req, res) => {
 const getExamQuiz = async (req, res) => {
   try {
     const { examType } = req.params;
-    const specialty = await Specialty.findByPk(req.user.specialty_id);
+    const activeSpecialtyId = resolveExamSpecialtyId(req);
+    const specialty = await Specialty.findByPk(activeSpecialtyId);
     const specialtyCode = normalizeSpecialtyCode(specialty ? (specialty.code || specialty.name_uz || specialty.name) : 'GEN_MED');
 
     const modules = await Module.findAll({
-      where: { specialty_id: req.user.specialty_id },
+      where: { specialty_id: activeSpecialtyId },
       order: [['order_index', 'ASC']],
       attributes: ['id', 'order_index'],
     });
@@ -1378,6 +1392,10 @@ const getExamQuiz = async (req, res) => {
     const coveredModuleIds = modules
       .filter(m => ms.covered_modules.includes(m.order_index))
       .map(m => m.id);
+
+    if (coveredModuleIds.length === 0) {
+      return res.json({ exam_type: examType, total_questions: 0, questions: [] });
+    }
 
     // Tegishli modullarning test savollari
     const allTests = await Test.findAll({
@@ -1414,9 +1432,10 @@ const submitExamQuiz = async (req, res) => {
     if (!answers || typeof answers !== 'object') {
       return res.status(400).json({ error: 'Javoblar yuborilmadi' });
     }
+    const activeSpecialtyId = resolveExamSpecialtyId(req);
 
-    const testIds = Object.keys(answers).map(Number);
-    const tests = await Test.findAll({ where: { id: { [Op.in]: testIds } } });
+    const testIds = Object.keys(answers).map(Number).filter((n) => !Number.isNaN(n));
+    const tests = testIds.length ? await Test.findAll({ where: { id: { [Op.in]: testIds } } }) : [];
 
     let correctCount = 0;
     const details = [];
@@ -1437,15 +1456,15 @@ const submitExamQuiz = async (req, res) => {
     const totalQuestions = tests.length || 1;
     const quizScore = Math.round((correctCount / totalQuestions) * 100);
 
-    let [examRes] = await ExamResult.findOrCreate({
+    let [examRes, created] = await ExamResult.findOrCreate({
       where: {
         student_id: req.user.id,
-        specialty_id: req.user.specialty_id,
+        specialty_id: activeSpecialtyId,
         exam_type: examType
       },
       defaults: {
         student_id: req.user.id,
-        specialty_id: req.user.specialty_id,
+        specialty_id: activeSpecialtyId,
         exam_type: examType,
         quiz_score: quizScore,
         quiz_details: details,
@@ -1454,12 +1473,14 @@ const submitExamQuiz = async (req, res) => {
       }
     });
 
-    await examRes.update({
-      quiz_score: quizScore,
-      quiz_details: details,
-      attempts_count: (examRes.attempts_count || 0) + 1,
-      last_attempt_at: new Date()
-    });
+    if (!created) {
+      await examRes.update({
+        quiz_score: quizScore,
+        quiz_details: details,
+        attempts_count: (examRes.attempts_count || 0) + 1,
+        last_attempt_at: new Date()
+      });
+    }
 
     res.json({
       quiz_score: quizScore,
@@ -1477,11 +1498,12 @@ const submitExamQuiz = async (req, res) => {
 const startExamConversation = async (req, res) => {
   try {
     const { examType } = req.params;
-    const specialty = await Specialty.findByPk(req.user.specialty_id);
+    const activeSpecialtyId = resolveExamSpecialtyId(req);
+    const specialty = await Specialty.findByPk(activeSpecialtyId);
     const specialtyCode = normalizeSpecialtyCode(specialty ? (specialty.code || specialty.name_uz || specialty.name) : 'GEN_MED');
 
     const modules = await Module.findAll({
-      where: { specialty_id: req.user.specialty_id },
+      where: { specialty_id: activeSpecialtyId },
       order: [['order_index', 'ASC']],
       attributes: ['id', 'order_index'],
     });
@@ -1491,7 +1513,8 @@ const startExamConversation = async (req, res) => {
     if (!ms) return res.status(404).json({ error: 'Imtihon turi topilmadi' });
 
     // Ushbu imtihonga mos modul (after_module ga mos modul)
-    const targetModule = modules.find(m => m.order_index === ms.after_module) || modules[modules.length - 1];
+    const targetModule = modules.find(m => m.order_index === ms.after_module) || modules[modules.length - 1] || await Module.findOne({ order: [['id', 'ASC']], attributes: ['id'] });
+    if (!targetModule) return res.status(404).json({ error: 'Modullar topilmadi' });
 
     const examScenario = getExamScenario(specialtyCode, examType);
 
@@ -1504,27 +1527,27 @@ const startExamConversation = async (req, res) => {
       dynamic_scenario: JSON.stringify(examScenario)
     });
 
-    // Bemorning birinchi kirish xabari
+    // Bemorning birinchi kirish xabari (Message modelida ustunlar: sender, text_content)
     const patientName = examScenario.patient_profile?.name || 'Patient';
     const chief = examScenario.medical_condition?.chief_complaint || "I need medical help.";
     const firstText = `Hello doctor, I'm ${patientName}. ${chief}. Please help me.`;
 
     const firstMsg = await Message.create({
       conversation_id: conversation.id,
-      sender_role: 'patient',
-      content: firstText
+      sender: 'patient',
+      text_content: firstText
     });
 
     // ExamResult bilan bog'lash
     let [examRes] = await ExamResult.findOrCreate({
       where: {
         student_id: req.user.id,
-        specialty_id: req.user.specialty_id,
+        specialty_id: activeSpecialtyId,
         exam_type: examType
       },
       defaults: {
         student_id: req.user.id,
-        specialty_id: req.user.specialty_id,
+        specialty_id: activeSpecialtyId,
         exam_type: examType,
         conversation_id: conversation.id
       }
@@ -1541,7 +1564,14 @@ const startExamConversation = async (req, res) => {
         patient: examScenario.patient_profile,
         chief_complaint: chief
       },
-      first_message: firstMsg
+      first_message: {
+        id: firstMsg.id,
+        sender: firstMsg.sender,
+        sender_role: 'patient',
+        text_content: firstMsg.text_content,
+        content: firstMsg.text_content,
+        created_at: firstMsg.created_at
+      }
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1554,19 +1584,26 @@ const finalizeExamConversation = async (req, res) => {
   try {
     const { examType } = req.params;
     const { conversation_id } = req.body;
+    const activeSpecialtyId = resolveExamSpecialtyId(req);
 
     const conv = await Conversation.findByPk(conversation_id, {
       include: [{ model: Message, as: 'messages', order: [['id', 'ASC']] }]
     });
-    if (!conv) return res.status(404).json({ error: 'Suhbat topilmadi' });
+    if (!conv || conv.student_id !== req.user.id) {
+      return res.status(404).json({ error: 'Suhbat topilmadi' });
+    }
 
-    const specialty = await Specialty.findByPk(req.user.specialty_id);
-    const specialtyCode = specialty ? specialty.code : 'GEN_MED';
+    const specialty = await Specialty.findByPk(activeSpecialtyId);
+    const specialtyCode = normalizeSpecialtyCode(specialty ? (specialty.code || specialty.name_uz || specialty.name) : 'GEN_MED');
     const examScenario = getExamScenario(specialtyCode, examType);
 
-    // AI Baholash (generateFeedback)
+    // AI Baholash (generateFeedback expects context object)
     const messages = conv.messages || [];
-    const evaluation = await generateFeedback(messages, JSON.stringify(examScenario), req.user.role || 'student');
+    const evaluation = await generateFeedback(messages, {
+      vocabulary: [],
+      phrases: [],
+      moduleTitle: `${examType.toUpperCase()} OSCE: ${examScenario.medical_condition?.chief_complaint || ''}`
+    });
 
     const chatScore = evaluation.overall_score || 0;
 
@@ -1578,14 +1615,14 @@ const finalizeExamConversation = async (req, res) => {
       pronunciation_score: evaluation.pronunciation_score || 0,
       clinical_score: evaluation.clinical_score || 0,
       overall_score: chatScore,
-      general_feedback: evaluation.general_feedback || ''
+      general_feedback: JSON.stringify(evaluation)
     });
 
     // ExamResult ni yangilash
     let examRes = await ExamResult.findOne({
       where: {
         student_id: req.user.id,
-        specialty_id: req.user.specialty_id,
+        specialty_id: activeSpecialtyId,
         exam_type: examType
       }
     });
@@ -1598,7 +1635,7 @@ const finalizeExamConversation = async (req, res) => {
     if (!examRes) {
       examRes = await ExamResult.create({
         student_id: req.user.id,
-        specialty_id: req.user.specialty_id,
+        specialty_id: activeSpecialtyId,
         exam_type: examType,
         quiz_score: quizScore,
         chat_score: chatScore,
@@ -1634,6 +1671,7 @@ const finalizeExamConversation = async (req, res) => {
       quiz_score: quizScore,
       chat_score: chatScore,
       final_score: finalScore,
+      overall_score: finalScore,
       is_passed: isPassed,
       evaluation: evaluation
     });
@@ -1646,10 +1684,11 @@ const finalizeExamConversation = async (req, res) => {
 const getExamResults = async (req, res) => {
   try {
     const { examType } = req.params;
+    const activeSpecialtyId = resolveExamSpecialtyId(req);
     const examRes = await ExamResult.findOne({
       where: {
         student_id: req.user.id,
-        specialty_id: req.user.specialty_id,
+        specialty_id: activeSpecialtyId,
         exam_type: examType
       }
     });

@@ -291,7 +291,7 @@ function RuleCard({ g, idx, total, lang, t, speakText, isRead }) {
                   </div>
                   {note && (
                     <div className="mt-3 pt-2 border-t border-slate-200/60 text-[10px] font-bold text-slate-500 tracking-wide">
-                      📌 {note}
+                      {note}
                     </div>
                   )}
                 </div>
@@ -325,7 +325,7 @@ function RuleCard({ g, idx, total, lang, t, speakText, isRead }) {
                   </div>
                   {exp && (
                     <p className="text-xs text-slate-500 font-medium pt-1">
-                      💡 <b>{t('grammar_explanation_label')}</b> {exp}
+                      <b>{t('grammar_explanation_label')}</b> {exp}
                     </p>
                   )}
                 </div>

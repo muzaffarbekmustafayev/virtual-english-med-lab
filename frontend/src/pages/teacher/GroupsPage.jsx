@@ -6,8 +6,6 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import { PageHeader, SectionCard, EmptyState, Skeleton, Avatar, ScoreBadge, RadialScore, useRelativeTime } from '../../components/ui';
 import { RiGroupLine, RiArrowRightLine, RiUser3Line, RiBarChartLine, RiMessage3Line } from 'react-icons/ri';
 
-const SPECIALTY_EMOJI = { STOM: '🦷', GEN_MED: '🩺', PED: '👶', NURSING: '💉', FIRST_AID: '🚑' };
-
 export default function GroupsPage() {
   const navigate = useNavigate();
   const { t, getLocalized } = useLanguage();
@@ -42,7 +40,6 @@ export default function GroupsPage() {
   };
 
   const specName = (g) => (g.specialty ? (getLocalized(g.specialty, 'name') || g.specialty.name) : g.specialty_name) || '—';
-  const specIcon = (g) => g.specialty?.icon || SPECIALTY_EMOJI[g.specialty?.code] || '🎓';
 
   return (
     <Layout>

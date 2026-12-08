@@ -1,5 +1,5 @@
 const bcrypt = require('bcryptjs');
-const { User, Specialty, StudentGroup } = require('../models');
+const { User, Specialty, StudentGroup, TeacherGroup } = require('../models');
 const { specialties: SPECIALTIES } = require('../../scripts/config');
 
 const LEGACY_NAMES = {
@@ -32,36 +32,41 @@ async function ensureSpecialties() {
 }
 
 /**
- * Ensures system baseline accounts and essential data exist on every boot (Production / Host ready).
- * Guarantees admin@gmail.com / admin123 always exists and has admin privileges.
+ * Ensures system baseline accounts and essential data exist on every boot.
+ * In production, reads SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD from env and
+ * avoids printing plaintext credentials or auto-seeding weak demo accounts unless enabled.
  */
 async function ensureDefaultSeedData() {
   try {
-    // 1. Ensure Super Admin (admin@gmail.com / admin123)
-    const adminEmail = 'admin@gmail.com';
-    const adminPass = 'admin123';
-    const adminHash = await bcrypt.hash(adminPass, 10);
+    const isProd = process.env.NODE_ENV === 'production';
+
+    // 1. Ensure Super Admin
+    const adminEmail = process.env.SEED_ADMIN_EMAIL || 'admin@gmail.com';
+    const adminPass = process.env.SEED_ADMIN_PASSWORD || (isProd ? null : 'admin123');
 
     let admin = await User.findOne({ where: { email: adminEmail } });
-    if (!admin) {
+    if (!admin && adminPass) {
+      const adminHash = await bcrypt.hash(adminPass, 10);
       admin = await User.create({
         full_name: 'Super Admin',
         email: adminEmail,
         password_hash: adminHash,
         role: 'admin',
       });
-      console.log('👑 [HOST READY] Yangi admin yaratildi: admin@gmail.com / admin123');
-    } else {
-      // Ensure password and role are always accurate
-      if (admin.role !== 'admin') {
-        await admin.update({ role: 'admin', password_hash: adminHash });
-        console.log('👑 [HOST READY] admin@gmail.com roli admin qilib yangilandi.');
-      }
+      console.log(`👑 [HOST READY] Admin yaratildi: ${adminEmail}`);
+    } else if (admin && admin.role !== 'admin') {
+      await admin.update({ role: 'admin' });
+      console.log(`👑 [HOST READY] ${adminEmail} roli admin qilib yangilandi.`);
     }
 
     // 2. Ensure the 5 specialties (yo'nalishlar) exist — module content is loaded with `node datas.js`
     const specialties = await ensureSpecialties();
     const specialty = specialties.find(s => s.code === 'STOM' || /stomatolog/i.test(s.name || '')) || specialties[0];
+
+    // Production muhitida demo foydalanuvchilar faqat SEED_DEMO_USERS=true bo'lsagina yaratiladi
+    if (isProd && process.env.SEED_DEMO_USERS !== 'true') {
+      return;
+    }
 
     // 3. Ensure baseline Student Group
     let group = await StudentGroup.findOne();
@@ -74,26 +79,34 @@ async function ensureDefaultSeedData() {
       console.log('👥 [HOST READY] Boshlang\'ich guruh yaratildi: 101-Stomatologiya');
     }
 
-    // 4. Ensure Teacher Account (teacher@vpe.uz / teacher123)
+    // 4. Ensure Teacher Account
     const teacherEmail = 'teacher@vpe.uz';
     let teacher = await User.findOne({ where: { email: teacherEmail } });
     if (!teacher) {
-      const teacherHash = await bcrypt.hash('teacher123', 10);
-      await User.create({
+      const teacherHash = await bcrypt.hash(process.env.SEED_TEACHER_PASSWORD || 'teacher123', 10);
+      teacher = await User.create({
         full_name: 'Dr. John Watson',
         email: teacherEmail,
         password_hash: teacherHash,
         role: 'teacher',
         specialty_id: specialty?.id || null,
       });
-      console.log('👨‍🏫 [HOST READY] O\'qituvchi akkaunti yaratildi: teacher@vpe.uz / teacher123');
+      console.log(`👨‍🏫 [HOST READY] O'qituvchi akkaunti yaratildi: ${teacherEmail}`);
     }
 
-    // 5. Ensure Student Account (student@vpe.uz / student123)
+    if (teacher && group) {
+      const link = await TeacherGroup.findOne({ where: { teacher_id: teacher.id, group_id: group.id } });
+      if (!link) {
+        await TeacherGroup.create({ teacher_id: teacher.id, group_id: group.id });
+        console.log(`🔗 [HOST READY] O'qituvchi ${teacher.email} -> ${group.name} guruhiga biriktirildi.`);
+      }
+    }
+
+    // 5. Ensure Student Account
     const studentEmail = 'student@vpe.uz';
     let student = await User.findOne({ where: { email: studentEmail } });
     if (!student) {
-      const studentHash = await bcrypt.hash('student123', 10);
+      const studentHash = await bcrypt.hash(process.env.SEED_STUDENT_PASSWORD || 'student123', 10);
       await User.create({
         full_name: 'Ali Valiyev',
         email: studentEmail,
@@ -103,16 +116,16 @@ async function ensureDefaultSeedData() {
         group_id: group?.id || null,
         current_level: 1,
       });
-      console.log('👨‍🎓 [HOST READY] Talaba akkaunti yaratildi: student@vpe.uz / student123');
+      console.log(`👨‍🎓 [HOST READY] Talaba akkaunti yaratildi: ${studentEmail}`);
     }
 
-    // 6. Ensure Student All Account (allstudent@vpe.uz / student123)
+    // 6. Ensure Student All Account
     const studentAllEmail = 'allstudent@vpe.uz';
     let studentAll = await User.findOne({ where: { email: studentAllEmail } });
     if (!studentAll) {
-      const allHash = await bcrypt.hash('student123', 10);
+      const allHash = await bcrypt.hash(process.env.SEED_STUDENT_PASSWORD || 'student123', 10);
       await User.create({
-        full_name: 'Barcha Yo\'nalishlar Talabasi',
+        full_name: 'Erkin yo\'nalish talabasi',
         email: studentAllEmail,
         password_hash: allHash,
         role: 'student_all',
@@ -120,7 +133,7 @@ async function ensureDefaultSeedData() {
         group_id: group?.id || null,
         current_level: 1,
       });
-      console.log('🌟 [HOST READY] Barcha yo\'nalishlar talabasi akkaunti yaratildi: allstudent@vpe.uz / student123');
+      console.log(`🌟 [HOST READY] Erkin yo'nalish talabasi yaratildi: ${studentAllEmail}`);
     }
 
   } catch (err) {

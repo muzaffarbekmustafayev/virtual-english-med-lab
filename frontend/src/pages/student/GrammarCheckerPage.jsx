@@ -378,28 +378,25 @@ export default function GrammarCheckerPage() {
                 {/* Mode Selector & Action Buttons */}
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setMode("clinical")}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                        mode === "clinical"
-                          ? "bg-amber-50 text-amber-800 border border-amber-300 shadow-2xs font-extrabold"
-                          : "bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100"
-                      }`}
-                    >
-                      🦷 Klinik Ingliz Tili
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setMode("general")}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                        mode === "general"
-                          ? "bg-blue-50 text-blue-800 border border-blue-300 shadow-2xs font-extrabold"
-                          : "bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100"
-                      }`}
-                    >
-                      🩺 Umumiy Tibbiyot
-                    </button>
+                    {[
+                      { key: 'clinical', label: t('gc_mode_clinical') || 'Klinik Ingliz Tili' },
+                      { key: 'patient',  label: t('gc_mode_patient')  || 'Bemor bilan muloqot' },
+                      { key: 'academic', label: t('gc_mode_academic') || 'Akademik matn' },
+                      { key: 'general',  label: t('gc_mode_general')  || 'Umumiy Tibbiyot' },
+                    ].map((m) => (
+                      <button
+                        key={m.key}
+                        type="button"
+                        onClick={() => setMode(m.key)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer border ${
+                          mode === m.key
+                            ? 'bg-blue-50 text-blue-800 border-blue-300 font-bold'
+                            : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -444,35 +441,54 @@ export default function GrammarCheckerPage() {
               {result ? (
                 <div className="card-standard p-6 space-y-5 animate-scale-in bg-white border border-slate-200/90 shadow-sm">
                   <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                    <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                    <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                       <RiCheckboxCircleLine className="text-emerald-600 text-lg" />
                       <span>{t('student.grammar.result_title')}</span>
                     </h2>
-                    {result.score !== undefined && (
-                      <span className="badge-standard badge-emerald font-black">
-                        {t('student.grammar.accuracy_score')}: {result.score}%
+                    {(result.quality_score ?? result.score) !== undefined && (
+                      <span className="badge-standard badge-emerald font-bold">
+                        {t('student.grammar.accuracy_score')}: {result.quality_score ?? result.score}%
                       </span>
                     )}
                   </div>
 
+                  {/* Metrics strip if returned by backend */}
+                  {result.metrics && (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {[
+                        ['grammar', t('results_grammar') || 'Grammatika'],
+                        ['vocabulary', t('results_vocab') || 'Lugʻat'],
+                        ['clarity', 'Aniqlik'],
+                        ['medical_accuracy', 'Klinik aniqlik'],
+                      ].map(([k, lbl]) => (
+                        result.metrics[k] !== undefined && (
+                          <div key={k} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-center">
+                            <p className="text-[10px] font-semibold text-slate-500 uppercase">{lbl}</p>
+                            <p className="text-sm font-bold text-slate-900 mt-0.5 tabular">{result.metrics[k]}%</p>
+                          </div>
+                        )
+                      ))}
+                    </div>
+                  )}
+
                   {/* Corrected sentence block */}
-                  {result.corrected && (
-                    <div className="bg-emerald-50/80 border border-emerald-200 rounded-2xl p-4 space-y-2">
+                  {(result.corrected_text || result.corrected) && (
+                    <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-extrabold text-emerald-800 uppercase tracking-wider">
+                        <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">
                           {t('student.grammar.corrected_version')}
                         </span>
                         <button
-                          onClick={() => handleCopy(result.corrected)}
-                          className="p-1.5 rounded-lg bg-white text-emerald-700 hover:bg-emerald-100 transition-colors shadow-2xs cursor-pointer flex items-center gap-1 text-xs font-bold"
+                          onClick={() => handleCopy(result.corrected_text || result.corrected)}
+                          className="p-1.5 rounded-lg bg-white text-emerald-700 hover:bg-emerald-100 transition-colors cursor-pointer flex items-center gap-1 text-xs font-semibold border border-emerald-200"
                           title={t('ui_copy')}
                         >
                           {copied ? <RiCheckLine /> : <RiFileCopyLine />}
                           <span>{copied ? "Nusxalandi" : "Nusxa"}</span>
                         </button>
                       </div>
-                      <p className="text-sm font-bold text-emerald-950 font-mono leading-relaxed">
-                        {result.corrected}
+                      <p className="text-sm font-semibold text-emerald-950 font-mono leading-relaxed">
+                        {result.corrected_text || result.corrected}
                       </p>
                     </div>
                   )}
@@ -480,21 +496,21 @@ export default function GrammarCheckerPage() {
                   {/* Detailed fixes list */}
                   {result.errors?.length > 0 ? (
                     <div className="space-y-2.5">
-                      <h3 className="text-xs font-black text-slate-700 uppercase tracking-wider">
+                      <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
                         {t('student.grammar.detailed_fixes')} ({result.errors.length})
                       </h3>
                       <div className="space-y-2 max-h-[240px] overflow-y-auto pr-1">
                         {result.errors.map((err, i) => (
                           <div key={i} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
-                            <div className="flex items-center gap-2 text-rose-600 line-through font-semibold">
-                              <span>❌</span> <span>{err.original || err.error}</span>
+                            <div className="flex items-center gap-2 text-rose-700 line-through font-semibold">
+                              <span>✕</span> <span>{err.original || err.error}</span>
                             </div>
                             <div className="flex items-center gap-2 text-emerald-700 font-bold">
-                              <span>✓</span> <span>{err.suggested || err.correction}</span>
+                              <span>✓</span> <span>{err.corrected || err.suggested || err.correction}</span>
                             </div>
                             {err.explanation && (
-                              <p className="text-slate-500 text-[11px] pl-4 font-medium">
-                                💡 {err.explanation}
+                              <p className="text-slate-600 text-[11px] pl-4 font-medium">
+                                {err.explanation}
                               </p>
                             )}
                           </div>
@@ -508,19 +524,34 @@ export default function GrammarCheckerPage() {
                     </div>
                   )}
 
-                  {/* Medical vocab suggestions */}
-                  {result.suggestions?.length > 0 && (
+                  {/* Medical vocabulary & tone enhancements */}
+                  {(result.medical_enhancements?.length > 0 || result.suggestions?.length > 0) && (
                     <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-2">
-                      <h3 className="text-xs font-extrabold text-blue-900 uppercase tracking-wider flex items-center gap-1.5">
+                      <h3 className="text-xs font-bold text-blue-900 uppercase tracking-wider flex items-center gap-1.5">
                         <RiLightbulbLine /> {t('student.grammar.vocab_suggestions')}
                       </h3>
-                      <div className="flex flex-wrap gap-1.5 pt-1">
-                        {result.suggestions.map((s, idx) => (
-                          <span key={idx} className="badge-standard badge-blue bg-white">
-                            {typeof s === 'string' ? s : s.term}
-                          </span>
+                      <div className="space-y-1.5 pt-1">
+                        {(result.medical_enhancements || result.suggestions).map((s, idx) => (
+                          typeof s === 'string' ? (
+                            <span key={idx} className="badge-standard badge-blue bg-white mr-1.5">
+                              {s}
+                            </span>
+                          ) : (
+                            <div key={idx} className="p-2.5 rounded-xl bg-white border border-blue-100 text-xs">
+                              <span className="text-slate-500 line-through mr-1.5">{s.original}</span>
+                              <span className="font-bold text-blue-800">→ {s.suggested || s.term}</span>
+                              {s.reason && <p className="text-[11px] text-slate-500 mt-0.5">{s.reason}</p>}
+                            </div>
+                          )
                         ))}
                       </div>
+                    </div>
+                  )}
+
+                  {result.clinical_tone_advice && (
+                    <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
+                      <span className="font-bold text-slate-900 block mb-0.5">Klinik ohang bo‘yicha tavsiya:</span>
+                      {result.clinical_tone_advice}
                     </div>
                   )}
                 </div>
@@ -596,7 +627,7 @@ export default function GrammarCheckerPage() {
 
                   {/* Clinical usage description */}
                   <p className="text-xs text-slate-600 font-medium leading-relaxed">
-                    💡 {r.clinicalUse}
+                    {r.clinicalUse}
                   </p>
 
                   {/* Examples */}
@@ -659,7 +690,7 @@ export default function GrammarCheckerPage() {
 
                   {/* Explanation */}
                   <p className="text-xs text-slate-600 font-medium leading-relaxed pt-1 border-t border-slate-100">
-                    💡 <strong>Sabab:</strong> {m.explanation}
+                    <strong>Sabab:</strong> {m.explanation}
                   </p>
                 </div>
               ))}
@@ -761,7 +792,7 @@ export default function GrammarCheckerPage() {
                     {/* Explanation when submitted */}
                     {quizSubmitted && (
                       <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 font-medium">
-                        💡 <strong>Izoh:</strong> {q.explanation}
+                        <strong>Izoh:</strong> {q.explanation}
                       </div>
                     )}
                   </div>

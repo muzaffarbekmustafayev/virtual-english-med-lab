@@ -13,6 +13,7 @@ router.get('/reports',                           isTeacherOrAdmin, c.getReports)
 router.get('/groups/:groupId/students',          isTeacherOrAdmin, c.getGroupStudents);
 router.get('/students/:studentId/progress',      isTeacherOrAdmin, c.getStudentProgress);
 router.get('/conversations/:id/transcript',      isTeacherOrAdmin, c.getTranscript);
+router.post('/assign-student-group',             isTeacherOrAdmin, c.assignStudentGroup);
 
 // Forum (barcha foydalanuvchilar uchun)
 router.get('/forum/channels',                    isAuthenticated,              c.getForumChannels);

@@ -13,29 +13,29 @@
 }
 
 :root {
-  /* ── Brand & Medical Clinical Colors ───────────────────────── */
-  --primary:        #0f172a;     /* Deep slate */
-  --primary-m:      #2563eb;     /* Royal clinical blue */
-  --primary-hover:  #1d4ed8;
+  /* ── Clinical Editorial Colors ────────────────────────────── */
+  --primary:        #0f172a;     /* Ink slate */
+  --primary-m:      #1d4ed8;     /* Clinical cobalt */
+  --primary-hover:  #1e40af;
   --primary-light:  #eff6ff;
-  --accent:         #0284c7;     /* Sky medical */
-  --teal:           #0d9488;     /* Clinical teal */
-  --emerald:        #059669;
+  --accent:         #0369a1;
+  --teal:           #0f766e;     /* Clinical scrub teal */
+  --emerald:        #047857;
 
-  /* ── Surfaces & Backgrounds ────────────────────────────────── */
-  --bg:             #f6f8fb;     /* Clean neutral page background */
+  /* ── Surfaces & Backgrounds ───────────────────────────────── */
+  --bg:             #f7f8fa;     /* Warm clinical paper */
   --surface:        #ffffff;
   --surface-alt:    #f1f5f9;
   --surface-subtle: #f8fafc;
   --sidebar-w:      264px;
 
-  /* ── Sidebar (dark navy) ───────────────────────────────────── */
-  --sb-bg:          #0b1220;
-  --sb-bg-2:        #101a2e;
-  --sb-border:      rgba(148, 163, 184, 0.12);
+  /* ── Sidebar ──────────────────────────────────────────────── */
+  --sb-bg:          #0e1523;
+  --sb-bg-2:        #121b2d;
+  --sb-border:      rgba(148, 163, 184, 0.14);
   --sb-text:        #cbd5e1;
-  --sb-muted:       #64748b;
-  --sb-active:      rgba(59, 130, 246, 0.16);
+  --sb-muted:       #7c8ba1;
+  --sb-active:      rgba(37, 99, 235, 0.20);
 
   /* ── Typography & Text ─────────────────────────────────────── */
   --text-main:      #0f172a;     /* Slate-900 */
@@ -67,12 +67,12 @@
 
   /* ── Elevation Shadows ──────────────────────────────────────── */
   --shadow-2xs:     0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-xs:      0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
-  --shadow-sm:      0 4px 10px -2px rgba(15, 23, 42, 0.06), 0 2px 4px -2px rgba(15, 23, 42, 0.03);
-  --shadow-md:      0 12px 24px -6px rgba(15, 23, 42, 0.08), 0 4px 8px -4px rgba(15, 23, 42, 0.04);
-  --shadow-lg:      0 24px 40px -12px rgba(15, 23, 42, 0.12), 0 8px 12px -6px rgba(15, 23, 42, 0.04);
-  --shadow-blue:    0 8px 24px -6px rgba(37, 99, 235, 0.35);
-  --shadow-emerald: 0 8px 24px -6px rgba(5, 150, 105, 0.35);
+  --shadow-xs:      0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 1px rgba(15, 23, 42, 0.03);
+  --shadow-sm:      0 2px 6px -1px rgba(15, 23, 42, 0.06), 0 1px 3px -1px rgba(15, 23, 42, 0.03);
+  --shadow-md:      0 8px 18px -4px rgba(15, 23, 42, 0.08), 0 2px 6px -2px rgba(15, 23, 42, 0.04);
+  --shadow-lg:      0 18px 34px -10px rgba(15, 23, 42, 0.12), 0 6px 12px -4px rgba(15, 23, 42, 0.04);
+  --shadow-blue:    0 4px 12px -4px rgba(29, 78, 216, 0.28);
+  --shadow-emerald: 0 4px 12px -4px rgba(4, 120, 87, 0.26);
 }
 
 /* ── Base Setup ───────────────────────────────────────────────── */
@@ -82,20 +82,24 @@ html {
 }
 
 body {
-  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   background-color: var(--bg);
   color: var(--text-main);
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  letter-spacing: -0.012em;
-  line-height: 1.5;
+  letter-spacing: -0.008em;
+  line-height: 1.55;
   overflow-x: hidden;
 }
 
 @layer base {
   button, [role="button"] { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
+  :focus-visible {
+    outline: 2px solid var(--primary-m);
+    outline-offset: 2px;
+  }
 }
 
 /* ── Scrollbars ───────────────────────────────────────────────── */
@@ -273,29 +277,28 @@ body {
   justify-content: center;
   gap: 0.5rem;
   padding: 0.625rem 1.25rem;
-  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  background: var(--primary-m);
   color: #ffffff;
-  font-weight: 700;
+  font-weight: 600;
   font-size: 0.8125rem;
   border-radius: var(--radius-md);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  border: 1px solid #1e40af;
   box-shadow: var(--shadow-blue);
   cursor: pointer;
-  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
   text-decoration: none;
   white-space: nowrap;
 }
 .btn-primary:hover,
 .btn-primary-gradient:hover {
-  background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%);
-  transform: translateY(-1px);
-  box-shadow: 0 10px 28px -4px rgba(37, 99, 235, 0.4);
+  background: var(--primary-hover);
+  box-shadow: 0 6px 16px -4px rgba(29, 78, 216, 0.34);
 }
 .btn-primary:active,
 .btn-primary-gradient:active {
-  transform: translateY(0);
+  background: #1e3a8a;
 }
-.btn-primary:disabled { opacity: 0.6; transform: none; }
+.btn-primary:disabled { opacity: 0.55; }
 
 .btn-emerald {
   display: inline-flex;
@@ -303,18 +306,18 @@ body {
   justify-content: center;
   gap: 0.5rem;
   padding: 0.625rem 1.25rem;
-  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  background: var(--emerald);
   color: #ffffff;
-  font-weight: 700;
+  font-weight: 600;
   font-size: 0.8125rem;
   border-radius: var(--radius-md);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  border: 1px solid #065f46;
   box-shadow: var(--shadow-emerald);
   cursor: pointer;
-  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
   white-space: nowrap;
 }
-.btn-emerald:hover { transform: translateY(-1px); box-shadow: 0 10px 28px -4px rgba(5, 150, 105, 0.4); }
+.btn-emerald:hover { background: #065f46; box-shadow: 0 6px 16px -4px rgba(4, 120, 87, 0.34); }
 
 .btn-dark {
   display: inline-flex;
@@ -324,17 +327,17 @@ body {
   padding: 0.625rem 1.25rem;
   background: #0f172a;
   color: #ffffff;
-  font-weight: 700;
+  font-weight: 600;
   font-size: 0.8125rem;
   border-radius: var(--radius-md);
   border: 1px solid #1e293b;
-  box-shadow: 0 8px 20px -8px rgba(15, 23, 42, 0.5);
+  box-shadow: var(--shadow-xs);
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: background-color 0.15s ease;
   white-space: nowrap;
 }
-.btn-dark:hover { background: #1e293b; transform: translateY(-1px); }
-.btn-dark:disabled { opacity: 0.6; transform: none; }
+.btn-dark:hover { background: #1e293b; }
+.btn-dark:disabled { opacity: 0.55; }
 
 .btn-secondary-soft {
   display: inline-flex;
@@ -557,17 +560,14 @@ select.input-standard {
 
 /* ── Sidebar (dark) ────────────────────────────────────────────── */
 .sidebar-dark {
-  background:
-    radial-gradient(420px 260px at 0% 0%, rgba(37, 99, 235, 0.22), transparent 60%),
-    radial-gradient(320px 220px at 100% 100%, rgba(13, 148, 136, 0.16), transparent 60%),
-    linear-gradient(180deg, var(--sb-bg-2) 0%, var(--sb-bg) 100%);
+  background: linear-gradient(180deg, var(--sb-bg-2) 0%, var(--sb-bg) 100%);
   border-right: 1px solid var(--sb-border);
   color: var(--sb-text);
 }
 .sb-section {
-  font-size: 0.62rem;
-  font-weight: 800;
-  letter-spacing: 0.12em;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--sb-muted);
   padding: 0.9rem 0.75rem 0.35rem;
@@ -577,12 +577,12 @@ select.input-standard {
   align-items: center;
   gap: 0.7rem;
   padding: 0.6rem 0.8rem;
-  border-radius: 12px;
-  font-size: 0.8rem;
+  border-radius: 10px;
+  font-size: 0.825rem;
   font-weight: 600;
   color: var(--sb-text);
   border: 1px solid transparent;
-  transition: all 0.16s ease;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
   text-decoration: none;
   position: relative;
 }
@@ -590,8 +590,7 @@ select.input-standard {
 .sb-link.active {
   background: var(--sb-active);
   color: #ffffff;
-  border-color: rgba(96, 165, 250, 0.25);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 6px 16px -8px rgba(37, 99, 235, 0.6);
+  border-color: rgba(96, 165, 250, 0.28);
 }
 .sb-link.active::before {
   content: '';
@@ -601,7 +600,7 @@ select.input-standard {
   height: 56%;
   width: 3px;
   border-radius: 9999px;
-  background: linear-gradient(180deg, #60a5fa, #34d399);
+  background: #60a5fa;
 }
 .sb-link .sb-icon { font-size: 1.05rem; color: var(--sb-muted); transition: color 0.16s ease; flex-shrink: 0; }
 .sb-link:hover .sb-icon, .sb-link.active .sb-icon { color: #93c5fd; }

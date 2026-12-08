@@ -145,10 +145,11 @@ export default function ExamDetailPage() {
       setSendingMsg(true);
       const res = await api.post(`/student/exams/${examType}/conversation`);
       setConversation(res.data);
-      setMessages([res.data.first_message]);
+      setMessages(res.data.first_message ? [res.data.first_message] : []);
       setStep(2);
-      if (res.data.first_message?.content) {
-        speakText(res.data.first_message.content);
+      const openingText = res.data.first_message?.text_content || res.data.first_message?.content;
+      if (openingText) {
+        speakText(openingText);
       }
     } catch (err) {
       toast.error(err.response?.data?.error || 'Suhbatni boshlashda xatolik');
@@ -163,21 +164,23 @@ export default function ExamDetailPage() {
 
     const userText = inputMessage.trim();
     setInputMessage('');
-    const tempUserMsg = { id: Date.now(), sender_role: 'student', content: userText };
+    const tempUserMsg = { id: Date.now(), sender: 'doctor', sender_role: 'student', text_content: userText, content: userText };
     setMessages(prev => [...prev, tempUserMsg]);
     setSendingMsg(true);
 
     try {
-      const res = await api.post(`/student/conversations/${conversation.conversation_id}/message`, {
+      const res = await api.post(`/student/conversations/${conversation.conversation_id}/messages`, {
+        text: userText,
         content: userText
       });
-      const patientMsg = res.data.message || { id: Date.now() + 1, sender_role: 'patient', content: res.data.reply };
+      const replyText = res.data.reply || res.data.message?.text_content || res.data.message?.content;
+      const patientMsg = res.data.message || { id: Date.now() + 1, sender: 'patient', sender_role: 'patient', text_content: replyText, content: replyText };
       setMessages(prev => [...prev, patientMsg]);
-      if (patientMsg.content) {
-        speakText(patientMsg.content);
+      if (replyText) {
+        speakText(replyText);
       }
     } catch (err) {
-      toast.error('Xabar yuborishda xatolik yuz berdi');
+      toast.error(err.response?.data?.error || 'Xabar yuborishda xatolik yuz berdi');
     } finally {
       setSendingMsg(false);
     }
@@ -185,8 +188,8 @@ export default function ExamDetailPage() {
 
   const handleFinalizeExam = async () => {
     if (!conversation) return;
-    if (messages.length < 5) {
-      toast.error("Kamida 4-5 marta klinik savol-javob o'tkazing");
+    if (messages.length < 4) {
+      toast.error("Kamida 4 ta xabar almashib, klinik savol-javob o'tkazing");
       return;
     }
     setFinalizingChat(true);
@@ -244,7 +247,7 @@ export default function ExamDetailPage() {
                 step === 1 ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'
               }`}
             >
-              1. 📝 {t('exam_step_quiz') || "Klinik Test"}
+              1. {t('exam_step_quiz') || "Klinik Test"}
             </button>
             <button
               onClick={() => quizResult && setStep(2)}
@@ -257,7 +260,7 @@ export default function ExamDetailPage() {
                   : 'text-slate-300 cursor-not-allowed'
               }`}
             >
-              2. 🤖 {t('exam_step_chat') || "Klinik Keys (OSCE)"}
+              2. {t('exam_step_chat') || "Klinik Keys (OSCE)"}
             </button>
             <button
               onClick={() => finalResult && setStep(3)}
@@ -270,7 +273,7 @@ export default function ExamDetailPage() {
                   : 'text-slate-300 cursor-not-allowed'
               }`}
             >
-              3. 🏆 {t('exam_step_result') || "Natija & Sertifikat"}
+              3. {t('exam_step_result') || "Natija & Sertifikat"}
             </button>
           </div>
         </div>
@@ -368,7 +371,8 @@ export default function ExamDetailPage() {
                           let optStyle = "bg-white border-slate-200 text-slate-700 hover:border-blue-400";
 
                           if (quizResult) {
-                            if (optKey === q.correct_option) {
+                            const correctOpt = detail?.correct_option || q.correct_option;
+                            if (optKey === correctOpt) {
                               optStyle = "bg-emerald-50 border-emerald-400 text-emerald-900 font-bold";
                             } else if (isChosen && !detail?.is_correct) {
                               optStyle = "bg-rose-50 border-rose-400 text-rose-900 font-bold";
@@ -507,7 +511,9 @@ export default function ExamDetailPage() {
                 {/* Messages scroll box */}
                 <div className="flex-1 overflow-y-auto p-3.5 sm:p-4 space-y-3">
                   {messages.map((m) => {
-                    const isDoctor = m.sender_role === 'student' || m.sender_role === 'doctor';
+                    const roleVal = m.sender || m.sender_role;
+                    const msgText = m.text_content || m.content || '';
+                    const isDoctor = roleVal === 'student' || roleVal === 'doctor';
                     return (
                       <div
                         key={m.id}
@@ -525,10 +531,11 @@ export default function ExamDetailPage() {
                               : 'bg-slate-100 text-slate-900 rounded-tl-xs border border-slate-200/80'
                           }`}
                         >
-                          <p>{m.content}</p>
-                          {!isDoctor && (
+                          <p>{msgText}</p>
+                          {!isDoctor && msgText && (
                             <button
-                              onClick={() => speakText(m.content)}
+                              type="button"
+                              onClick={() => speakText(msgText)}
                               className="mt-1 text-[10px] text-teal-700 hover:text-teal-900 flex items-center gap-1 font-bold cursor-pointer"
                             >
                               <RiVolumeUpLine /> Ovozli tinglash

@@ -9,22 +9,41 @@ const generateToken = (user) =>
 // POST /api/auth/register
 const register = async (req, res) => {
   try {
-    const { full_name, email, password, role = 'student', specialty_id, group_id } = req.body;
+    const { full_name, email, password, specialty_id, group_id } = req.body;
 
     if (!full_name || !email || !password)
       return res.status(400).json({ error: 'Ism, email va parol majburiy' });
+    if (String(password).length < 6)
+      return res.status(400).json({ error: 'Parol kamida 6 ta belgidan iborat bo\'lishi kerak' });
 
-    const existing = await User.findOne({ where: { email } });
+    const cleanEmail = String(email).trim().toLowerCase();
+    const existing = await User.findOne({ where: { email: cleanEmail } });
     if (existing) return res.status(400).json({ error: 'Bu email allaqachon ro\'yxatda bor' });
 
     const password_hash = await bcrypt.hash(password, 10);
     // ro'yxatdan o'tishda faqat talaba roli; yo'nalish/guruh ixtiyoriy, lekin bir-biriga mos bo'lishi shart
     const enroll = await resolveEnrollment({ specialty_id, group_id }, { specialty_id: null, group_id: null }, { actor: 'student' });
     if (!enroll.ok) return res.status(400).json({ error: enroll.error });
-    const user = await User.create({ full_name, email, password_hash, role: 'student', ...enroll.updates });
+    const user = await User.create({
+      full_name: String(full_name).trim(),
+      email: cleanEmail,
+      password_hash,
+      role: 'student',
+      ...enroll.updates
+    });
 
     const token = generateToken(user);
-    res.status(201).json({ token, user: { id: user.id, full_name, email, role } });
+    res.status(201).json({
+      token,
+      user: {
+        id: user.id,
+        full_name: user.full_name,
+        email: user.email,
+        role: user.role,
+        specialty_id: user.specialty_id,
+        group_id: user.group_id,
+      }
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -126,6 +145,9 @@ const changePassword = async (req, res) => {
     const { current_password, new_password } = req.body;
     if (!current_password || !new_password) {
       return res.status(400).json({ error: 'Joriy va yangi parolni kiriting' });
+    }
+    if (String(new_password).length < 6) {
+      return res.status(400).json({ error: 'Yangi parol kamida 6 ta belgidan iborat bo\'lishi kerak' });
     }
 
     const user = await User.findByPk(req.user.id);

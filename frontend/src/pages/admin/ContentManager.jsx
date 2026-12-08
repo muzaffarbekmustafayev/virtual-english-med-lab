@@ -102,7 +102,7 @@ export default function ContentManager() {
   const navigate                  = useNavigate();
   const [modules, setModules]     = useState([]);
   const [specialties, setSpec]    = useState([]);
-  const [selMod, setSelMod]       = useState(1);
+  const [selMod, setSelMod]       = useState(null);
   const [items, setItems]         = useState([]);
   const [loading, setLoading]     = useState(false);
   const [search, setSearch]       = useState('');
@@ -113,7 +113,14 @@ export default function ContentManager() {
 
   const loadModules = () =>
     api.get('/admin/modules')
-      .then(r => { setModules(r.data); if (r.data.length > 0 && !selMod) setSelMod(r.data[0].id); })
+      .then(r => {
+        const list = r.data || [];
+        setModules(list);
+        if (list.length > 0 && !selMod) {
+          const match = selSpec ? list.find(m => m.specialty_id == selSpec) : list[0];
+          setSelMod((match || list[0]).id);
+        }
+      })
       .catch(() => toast.error(t('cm_load_modules_error')));
 
   const loadSpecialties = () =>
@@ -193,7 +200,7 @@ export default function ContentManager() {
           title={t('admin.content.title')}
           subtitle={t('admin.content.subtitle')}
           actions={
-            <button onClick={() => { setEdit(null); setShowModal(true); }} className="btn-primary bg-gradient-to-r from-indigo-600 to-purple-600">
+            <button onClick={() => { setEdit(null); setShowModal(true); }} className="btn-primary">
               <RiAddLine className="text-lg" />
               {tab === 'scenarios' ? t('cm_new_module') : t('cm_add_new')}
             </button>
@@ -375,16 +382,16 @@ export default function ContentManager() {
                     {(item.structure_pattern || item.structure_pattern_uz || item.structure_pattern_ru || item.structure_pattern_en) && (
                       <div className="space-y-1 mt-1">
                         <div className="text-xs font-mono font-bold text-indigo-700 bg-indigo-50/70 px-3 py-1 rounded-lg border border-indigo-100">
-                          🇬🇧 Formula (EN): {item.structure_pattern_en || item.structure_pattern}
+                          Formula (EN): {item.structure_pattern_en || item.structure_pattern}
                         </div>
                         {item.structure_pattern_uz && (
                           <div className="text-xs font-mono font-bold text-amber-700 bg-amber-50/70 px-3 py-1 rounded-lg border border-amber-100">
-                            🇺🇿 Formula (UZ): {item.structure_pattern_uz}
+                            Formula (UZ): {item.structure_pattern_uz}
                           </div>
                         )}
                         {item.structure_pattern_ru && (
                           <div className="text-xs font-mono font-bold text-blue-700 bg-blue-50/70 px-3 py-1 rounded-lg border border-blue-100">
-                            🇷🇺 Формула (RU): {item.structure_pattern_ru}
+                            Формула (RU): {item.structure_pattern_ru}
                           </div>
                         )}
                       </div>
@@ -574,6 +581,7 @@ function ItemActions({ onEdit, onDelete, editLabel }) {
 ══════════════════════════════════════════════ */
 function ModuleModal({ initialData, specialties, totalModules, onClose, onSaved }) {
   const { t } = useLanguage();
+  const navigate = useNavigate();
   const isEdit = !!initialData?.id;
   const [step, setStep] = useState(1);
   const [saving, setSaving] = useState(false);
@@ -697,9 +705,9 @@ function ModuleModal({ initialData, specialties, totalModules, onClose, onSaved 
                   {specialties.length === 0 ? (
                     <div className="bg-amber-50 border border-amber-200 p-3 rounded-xl flex items-center justify-between">
                       <span className="text-amber-800 text-sm font-medium">{t('cm_no_specialty_created')}</span>
-                      <a href="/admin/groups" className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg transition-colors">
+                      <button type="button" onClick={() => { onClose(); navigate('/admin/groups'); }} className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg transition-colors">
                         {t('cm_create_btn')}
-                      </a>
+                      </button>
                     </div>
                   ) : (
                     <select

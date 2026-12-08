@@ -1,5 +1,4 @@
 import { useEffect, useState, useMemo } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
 import Layout from '../../components/Layout';
 import { PageHeader } from '../../components/ui';
 import api from '../../lib/api';
@@ -621,7 +620,7 @@ export default function AdminGroupsPage() {
                 </button>
                 <button 
                   type="submit" 
-                  className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-sm font-semibold rounded-xl shadow-md hover:shadow-lg transition-all focus:ring-2 focus:ring-blue-500 flex items-center gap-2"
+                  className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl transition-colors flex items-center gap-2"
                 >
                   <RiSave3Line /> {specForm.id ? t('ui_save') : t('ag_create')}
                 </button>
@@ -703,7 +702,7 @@ export default function AdminGroupsPage() {
                 </button>
                 <button 
                   type="submit" 
-                  className="px-5 py-2.5 bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-700 hover:to-fuchsia-700 text-white text-sm font-semibold rounded-xl shadow-md hover:shadow-lg transition-all focus:ring-2 focus:ring-purple-500 flex items-center gap-2"
+                  className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl transition-colors flex items-center gap-2"
                 >
                   <RiSave3Line /> {groupForm.id ? t('ui_save') : t('ag_create')}
                 </button>

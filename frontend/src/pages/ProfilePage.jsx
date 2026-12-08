@@ -19,9 +19,10 @@ import {
 } from 'react-icons/ri';
 
 const ROLE_META = {
-  student: { icon: RiStethoscopeLine, badge: 'blue',    hero: '',             iconBox: 'bg-blue-50 text-blue-600 border-blue-100',       iconText: 'text-blue-600' },
-  teacher: { icon: RiUserStarLine,    badge: 'emerald', hero: 'hero-emerald', iconBox: 'bg-emerald-50 text-emerald-600 border-emerald-100', iconText: 'text-emerald-600' },
-  admin:   { icon: RiShieldCheckLine, badge: 'purple',  hero: 'hero-purple',  iconBox: 'bg-purple-50 text-purple-600 border-purple-100',   iconText: 'text-purple-600' },
+  student:     { icon: RiStethoscopeLine, badge: 'blue',    hero: '',             iconBox: 'bg-blue-50 text-blue-600 border-blue-100',       iconText: 'text-blue-600' },
+  student_all: { icon: RiStethoscopeLine, badge: 'indigo',  hero: '',             iconBox: 'bg-indigo-50 text-indigo-600 border-indigo-100',   iconText: 'text-indigo-600' },
+  teacher:     { icon: RiUserStarLine,    badge: 'emerald', hero: 'hero-emerald', iconBox: 'bg-emerald-50 text-emerald-600 border-emerald-100', iconText: 'text-emerald-600' },
+  admin:       { icon: RiShieldCheckLine, badge: 'purple',  hero: 'hero-purple',  iconBox: 'bg-purple-50 text-purple-600 border-purple-100',   iconText: 'text-purple-600' },
 };
 
 export default function ProfilePage() {
@@ -29,6 +30,7 @@ export default function ProfilePage() {
   const { t, getLocalized, language } = useLanguage();
   const navigate = useNavigate();
   const role = user?.role || 'student';
+  const isStudent = role === 'student' || role === 'student_all';
   const meta = ROLE_META[role] || ROLE_META.student;
   const RoleIcon = meta.icon;
 
@@ -61,7 +63,7 @@ export default function ProfilePage() {
         if (fresh && alive) {
           setProfileForm((f) => ({ ...f, full_name: fresh.full_name || f.full_name, specialty_id: fresh.specialty?.id || fresh.specialty_id || '', group_id: fresh.group?.id || fresh.group_id || '' }));
         }
-        if (role === 'student') {
+        if (isStudent) {
           const [d, m, s, g] = await Promise.all([
             api.get('/student/dashboard').catch(() => ({ data: null })),
             api.get('/student/modules').catch(() => ({ data: [] })),
@@ -90,15 +92,15 @@ export default function ProfilePage() {
   const specialtyName = getLocalized(user?.specialty, 'name') || user?.specialty?.name || '';
   const groupName = user?.group?.name || '';
   const memberSince = user?.created_at ? formatDate(user.created_at, language, { day: false }) : null;
-  const ROLE_LABEL = { student: t('role_student'), teacher: t('role_teacher'), admin: t('role_admin') }[role];
-  const ROLE_DESC = { student: t('profile_student_role_desc'), teacher: t('profile_teacher_role_desc'), admin: t('profile_admin_role_desc') }[role];
+  const ROLE_LABEL = { student: t('role_student'), student_all: t('role_student_all') || t('role_student'), teacher: t('role_teacher'), admin: t('role_admin') }[role];
+  const ROLE_DESC = { student: t('profile_student_role_desc'), student_all: t('all_specialties_access') || t('profile_student_role_desc'), teacher: t('profile_teacher_role_desc'), admin: t('profile_admin_role_desc') }[role];
   const COMP_LABELS = { grammar: t('comp_grammar'), vocabulary: t('comp_vocabulary'), fluency: t('comp_fluency'), pronunciation: t('comp_pronunciation'), clinical: t('comp_clinical') };
 
   const currentSpecialtyId = user?.specialty?.id || user?.specialty_id || '';
   const currentGroupId = user?.group?.id || user?.group_id || '';
-  const specialtyWillChange = role === 'student' && String(profileForm.specialty_id || '') !== String(currentSpecialtyId || '');
+  const specialtyWillChange = isStudent && String(profileForm.specialty_id || '') !== String(currentSpecialtyId || '');
   // guruhdan guruhga o'tkazishni faqat admin qiladi; yo'nalish o'zgarsa eski guruh baribir tozalanadi
-  const groupLocked = role === 'student' && !!currentGroupId && !specialtyWillChange;
+  const groupLocked = isStudent && !!currentGroupId && !specialtyWillChange;
 
   const handleProfileSubmit = async (e) => {
     e?.preventDefault?.();
@@ -108,7 +110,7 @@ export default function ProfilePage() {
     setProfileSaving(true);
     try {
       const payload = { full_name: profileForm.full_name.trim() };
-      if (role === 'student') {
+      if (isStudent) {
         payload.specialty_id = profileForm.specialty_id ? Number(profileForm.specialty_id) : null;
         payload.group_id = profileForm.group_id ? Number(profileForm.group_id) : null;
       }
@@ -147,7 +149,7 @@ export default function ProfilePage() {
 
   // ── Hero stats (rolga qarab) ──
   const heroStats = (() => {
-    if (role === 'student') {
+    if (isStudent) {
       const avg = data?.average_score || 0;
       const done = data?.completed_modules || 0;
       const total = data?.total_modules || modules.length || 0;
@@ -201,7 +203,7 @@ export default function ProfilePage() {
                       <RiStethoscopeLine className="text-blue-600" /><span>{specialtyName}</span>
                     </span>
                   )}
-                  {role === 'student' && (
+                  {isStudent && (
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-white/80 border border-slate-200/80 text-slate-700 text-xs font-bold">
                       <RiGroupLine className="text-indigo-600" /><span>{groupName || t('ui_no_group')}</span>
                     </span>
@@ -252,7 +254,7 @@ export default function ProfilePage() {
           <div className="space-y-5 sm:space-y-6 animate-fade-in">
             {loading ? (
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">{[...Array(4)].map((_, i) => <Skeleton key={i} className="h-28" />)}</div>
-            ) : role === 'student' ? (
+            ) : isStudent ? (
               <StudentOverview data={data} modules={modules} t={t} getLocalized={getLocalized} navigate={navigate} COMP_LABELS={COMP_LABELS} />
             ) : role === 'teacher' ? (
               <TeacherOverview data={data} t={t} navigate={navigate} />
@@ -283,7 +285,7 @@ export default function ProfilePage() {
                   <p className="text-[11px] text-slate-400 font-medium mt-1.5 flex items-center gap-1"><RiLockLine /> {t('profile_email_locked')}</p>
                 </div>
 
-                {role === 'student' && (
+                {isStudent && (
                   <div className="pt-3 border-t border-slate-100">
                     <p className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5"><RiHospitalLine className="text-blue-600" /> {t('profile_academic')}</p>
                     <p className="text-[11px] text-slate-400 font-medium mt-0.5 mb-3">{t('profile_academic_hint')}</p>
@@ -292,7 +294,7 @@ export default function ProfilePage() {
                         <label className="field-label" htmlFor="pf-spec">{t('ui_specialty')}</label>
                         <select id="pf-spec" value={profileForm.specialty_id} onChange={(e) => setProfileForm({ ...profileForm, specialty_id: e.target.value, group_id: '' })} className="input-standard text-sm">
                           <option value="">{t('ui_not_selected')}</option>
-                          {specialties.map((s) => <option key={s.id} value={s.id}>{s.icon ? `${s.icon} ` : ''}{getLocalized(s, 'name') || s.name}</option>)}
+                          {specialties.map((s) => <option key={s.id} value={s.id}>{getLocalized(s, 'name') || s.name}</option>)}
                         </select>
                       </div>
                       <div>
@@ -337,7 +339,7 @@ export default function ProfilePage() {
                     <p className="text-[11px] text-slate-500 font-medium">{ROLE_DESC}</p>
                   </div>
                 </div>
-                {role === 'student' && (
+                {isStudent && (
                   <div className="text-[11px] text-slate-500 font-medium space-y-1.5 pt-1">
                     <p className="flex items-center gap-2"><RiStethoscopeLine className="text-blue-600" /> {t('ui_specialty')}: <strong className="text-slate-800">{specialtyName || t('ui_not_selected')}</strong></p>
                     <p className="flex items-center gap-2"><RiGroupLine className="text-indigo-600" /> {t('ui_group')}: <strong className="text-slate-800">{groupName || t('ui_no_group')}</strong></p>
@@ -450,12 +452,12 @@ function StudentOverview({ data, modules, t, getLocalized, navigate, COMP_LABELS
         <CompetencyBars comps={data?.competencies || {}} labels={COMP_LABELS} />
       </SectionCard>
 
-      {/* PhD Pre-test & Post-test Learning Gain Card in Profile */}
+      {/* Pre-test & Post-test Learning Gain Card */}
       <SectionCard
         icon={RiSparklingLine}
         iconClass="text-indigo-600"
         title="Boshlang'ich va Yakuniy baholash (Pre-test & Post-test)"
-        desc="PhD ilmiy tajriba-sinov o'sish ko'rsatkichlari (Learning Gain)"
+        desc="Boshlang'ich va yakuniy test natijalari asosida o'zlashtirish dinamikasi"
         bodyClass="p-5 space-y-4"
       >
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

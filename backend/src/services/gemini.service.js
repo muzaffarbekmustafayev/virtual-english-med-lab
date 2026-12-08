@@ -592,60 +592,60 @@ Text to check:
 Return ONLY valid JSON.
 `.trim();
 
-  const response = await client.models.generateContent({
-    model: 'gemini-2.5-flash',
-    contents: [{ role: 'user', parts: [{ text: prompt }] }],
-    config: { 
-      temperature: 0.1, 
-      responseMimeType: 'application/json',
-      responseSchema: {
-        type: "OBJECT",
-        properties: {
-          corrected_text: { type: "STRING" },
-          has_errors: { type: "BOOLEAN" },
-          error_count: { type: "INTEGER" },
-          quality_score: { type: "INTEGER" },
-          metrics: {
-            type: "OBJECT",
-            properties: {
-              grammar: { type: "INTEGER" },
-              vocabulary: { type: "INTEGER" },
-              clarity: { type: "INTEGER" },
-              medical_accuracy: { type: "INTEGER" }
-            }
-          },
-          readability: { type: "STRING" },
-          errors: {
-            type: "ARRAY",
-            items: {
-              type: "OBJECT",
-              properties: {
-                original: { type: "STRING" },
-                corrected: { type: "STRING" },
-                category: { type: "STRING" },
-                explanation: { type: "STRING" }
-              }
-            }
-          },
-          medical_enhancements: {
-            type: "ARRAY",
-            items: {
-              type: "OBJECT",
-              properties: {
-                original: { type: "STRING" },
-                suggested: { type: "STRING" },
-                reason: { type: "STRING" }
-              }
-            }
-          },
-          clinical_tone_advice: { type: "STRING" }
-        }
-      }
-    },
-  });
-
   try {
-    let cleanText = response.text.trim();
+    const response = await client.models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      config: { 
+        temperature: 0.1, 
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: "OBJECT",
+          properties: {
+            corrected_text: { type: "STRING" },
+            has_errors: { type: "BOOLEAN" },
+            error_count: { type: "INTEGER" },
+            quality_score: { type: "INTEGER" },
+            metrics: {
+              type: "OBJECT",
+              properties: {
+                grammar: { type: "INTEGER" },
+                vocabulary: { type: "INTEGER" },
+                clarity: { type: "INTEGER" },
+                medical_accuracy: { type: "INTEGER" }
+              }
+            },
+            readability: { type: "STRING" },
+            errors: {
+              type: "ARRAY",
+              items: {
+                type: "OBJECT",
+                properties: {
+                  original: { type: "STRING" },
+                  corrected: { type: "STRING" },
+                  category: { type: "STRING" },
+                  explanation: { type: "STRING" }
+                }
+              }
+            },
+            medical_enhancements: {
+              type: "ARRAY",
+              items: {
+                type: "OBJECT",
+                properties: {
+                  original: { type: "STRING" },
+                  suggested: { type: "STRING" },
+                  reason: { type: "STRING" }
+                }
+              }
+            },
+            clinical_tone_advice: { type: "STRING" }
+          }
+        }
+      },
+    });
+
+    let cleanText = (response?.text || '').trim();
     const startIndex = cleanText.indexOf('{');
     const endIndex = cleanText.lastIndexOf('}');
     if (startIndex !== -1 && endIndex !== -1) {
@@ -653,17 +653,18 @@ Return ONLY valid JSON.
     }
     return JSON.parse(cleanText);
   } catch (err) {
-    console.error('Error parsing checkGrammar JSON:', err);
+    console.error('Error in checkGrammar:', err.message || err);
     return {
       corrected_text: text,
       has_errors: false,
       error_count: 0,
-      quality_score: 85,
-      metrics: { grammar: 85, vocabulary: 80, clarity: 85, medical_accuracy: 85 },
+      quality_score: 75,
+      metrics: { grammar: 75, vocabulary: 75, clarity: 75, medical_accuracy: 75 },
       readability: 'Moderate',
       errors: [],
       medical_enhancements: [],
-      clinical_tone_advice: 'Tekshiruv yakunlandi.',
+      clinical_tone_advice: 'AI tahlil xizmati vaqtincha band. Matn saqlandi — birozdan so\'ng qayta urinib ko\'ring.',
+      fallback: true,
     };
   }
 }

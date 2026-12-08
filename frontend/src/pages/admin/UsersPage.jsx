@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
 import Layout from '../../components/Layout';
 import { PageHeader, Avatar, EmptyState } from '../../components/ui';
 import api from '../../lib/api';
@@ -177,7 +176,7 @@ function UserModal({ user, onClose, onSaved, specialties, groups }) {
                 className="block w-full pl-10 pr-10 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all text-sm bg-slate-50 focus:bg-white appearance-none font-medium"
               >
                 <option value="student">{t('admin_role_student') || "Talaba (Muayyan bitta yo'nalish)"}</option>
-                <option value="student_all">🌟 Barcha modulni ko'ra oladigan student (Barcha yo'nalishlar)</option>
+                <option value="student_all">Talaba (Barcha yo'nalishlar ochiq)</option>
                 <option value="teacher">{t('role_teacher') || "O'qituvchi"}</option>
                 <option value="admin">{t('role_admin') || "Administrator"}</option>
               </select>
@@ -288,7 +287,7 @@ function UserModal({ user, onClose, onSaved, specialties, groups }) {
             <button
               type="submit"
               disabled={loading}
-              className="px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white text-sm font-semibold rounded-xl shadow-md hover:shadow-lg transition-all focus:ring-2 focus:ring-indigo-500 flex items-center gap-2"
+              className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl transition-colors flex items-center gap-2"
             >
               {loading ? (
                 <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -313,8 +312,6 @@ export default function UsersPage() {
   const [roleFilter, setRoleFilter]   = useState('all');
   const [modalUser, setModalUser]     = useState(null);
   const [showModal, setShowModal]     = useState(false);
-  const location = useLocation();
-  const navigate = useNavigate();
 
   const loadData = async () => {
     setLoading(true);
@@ -371,11 +368,11 @@ export default function UsersPage() {
                   setModalUser({ role: 'student_all' });
                   setShowModal(true);
                 }}
-                className="btn-primary-gradient bg-gradient-to-r from-purple-600 via-indigo-600 to-blue-600 shadow-purple-500/25 hover:shadow-purple-500/40 text-xs font-black py-2.5 px-4 cursor-pointer flex items-center gap-2"
+                className="btn-primary text-xs font-bold py-2.5 px-4 cursor-pointer flex items-center gap-2"
                 title="Barcha yo'nalishlar va modullarga to'liq kirish huquqiga ega talaba qo'shish"
               >
-                <RiSparklingLine className="text-base text-amber-300 animate-pulse" />
-                <span>+ Barcha modulni ko'ra oladigan student qo'shish</span>
+                <RiSparklingLine className="text-base" />
+                <span>+ Barcha yo'nalishlar talabasi</span>
               </button>
               <button
                 onClick={() => {

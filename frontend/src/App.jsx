@@ -43,7 +43,14 @@ function RoleRedirect() {
   const { user } = useAuth();
   if (!user) return <Navigate to="/login" replace />;
   const role = user.role === 'student_all' ? 'student' : user.role;
+  if (role === 'admin') return <Navigate to="/admin/overview" replace />;
   return <Navigate to={`/${role}/dashboard`} replace />;
+}
+
+function GuestOnly({ children }) {
+  const { user } = useAuth();
+  if (user) return <RoleRedirect />;
+  return children;
 }
 
 export default function App() {
@@ -54,8 +61,8 @@ export default function App() {
         <BrowserRouter>
         <Routes>
           {/* Public */}
-          <Route path="/login"    element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/login"    element={<GuestOnly><LoginPage /></GuestOnly>} />
+          <Route path="/register" element={<GuestOnly><RegisterPage /></GuestOnly>} />
           <Route path="/"         element={<RoleRedirect />} />
 
           {/* ─── STUDENT & STUDENT_ALL ──────────────────── */}
@@ -131,9 +138,12 @@ export default function App() {
             <ProtectedRoute allowedRoles={['admin']}><ContentManager /></ProtectedRoute>
           }/>
           <Route path="/admin/content" element={<Navigate to="/admin/content/grammar" replace />}/>
+          <Route path="/admin/forum" element={
+            <ProtectedRoute allowedRoles={['admin']}><TeacherForumPage /></ProtectedRoute>
+          }/>
 
           {/* Fallback */}
-          <Route path="*" element={<Navigate to="/login" replace />}/>
+          <Route path="*" element={<RoleRedirect />}/>
         </Routes>
       </BrowserRouter>
       </LanguageProvider>

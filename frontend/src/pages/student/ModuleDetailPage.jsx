@@ -361,7 +361,7 @@ export default function ModuleDetailPage() {
       let convId = conversation?.id;
       if (!convId) {
         const prog = await api.get(`/student/modules/${id}/progress`);
-        convId = prog.data?.conversation?.id;
+        convId = prog.data?.last_conversation?.id || prog.data?.conversation?.id;
       }
       if (convId) {
         const res = await api.post(`/student/conversations/${convId}/complete`);
@@ -371,11 +371,11 @@ export default function ModuleDetailPage() {
         completeAndGoNext(7);
         toast.success(t('chat_eval_report'));
       } else {
-        handleTestPass100();
+        toast.error(t('results_not_available_desc') || "Avval virtual bemor bilan suhbat o'tkazing");
       }
     } catch (err) {
       console.error('Complete chat err:', err);
-      handleTestPass100();
+      toast.error(err.response?.data?.error || t('ui_error_generic') || 'Baholashda xatolik yuz berdi');
     }
   };
 
@@ -757,14 +757,14 @@ export default function ModuleDetailPage() {
 
                     {hintText && (
                       <p className="text-xs text-slate-600 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                        💡 <span className="font-semibold">{t('phrase_hint')}:</span> {hintText}
+                        <span className="font-semibold text-slate-700">{t('phrase_hint')}:</span> {hintText}
                       </p>
                     )}
 
-                    {/* Bemorning namunaviy javobi (Word fayldagi dialogdan) */}
+                    {/* Bemorning namunaviy javobi */}
                     {p.patient_response && (
                       <div className="mt-2 text-xs bg-emerald-50/60 border border-emerald-100 rounded-xl p-2.5 flex items-start gap-2">
-                        <span className="text-emerald-600 font-black flex-shrink-0">🗣 {t('phrase_patient_reply')}:</span>
+                        <span className="text-emerald-700 font-bold flex-shrink-0">{t('phrase_patient_reply')}:</span>
                         <div className="flex-1 min-w-0">
                           <span className="text-slate-700 italic">"{p.patient_response}"</span>
                           {patientText && <p className="text-[11px] text-slate-500 mt-0.5">{patientText}</p>}
@@ -1145,10 +1145,10 @@ export default function ModuleDetailPage() {
                     </div>
                   </div>
 
-                  {/* Right: Master Hologram Score Dial */}
+                  {/* Right: Overall Score Summary */}
                   <div className="w-full md:w-auto flex flex-col items-center">
-                    <div className="relative w-48 md:w-56 p-6 rounded-3xl bg-white border-2 border-emerald-300 shadow-xl shadow-emerald-500/10 flex flex-col items-center text-center">
-                      <div className="text-5xl md:text-6xl font-black bg-gradient-to-r from-emerald-600 to-teal-600 bg-clip-text text-transparent tracking-tighter">
+                    <div className="relative w-48 md:w-56 p-6 rounded-2xl bg-white border border-emerald-200 shadow-sm flex flex-col items-center text-center">
+                      <div className="text-5xl md:text-6xl font-black text-emerald-700 tracking-tighter tabular">
                         {activeResult.score ?? 85}%
                       </div>
                       <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-700 mt-1">
@@ -1304,10 +1304,10 @@ export default function ModuleDetailPage() {
                     onClick={() => {
                       setStep(6);
                     }}
-                    className={`w-full sm:w-auto px-5 py-3 rounded-2xl border font-extrabold text-xs transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer ${
-                      activeResult.score >= 60
+                    className={`w-full sm:w-auto px-5 py-3 rounded-xl border font-bold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer ${
+                      activeResult.score >= PASS_THRESHOLD
                         ? 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700'
-                        : 'bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white shadow-md shadow-rose-200'
+                        : 'bg-rose-600 hover:bg-rose-700 border-rose-700 text-white'
                     }`}
                   >
                     <RiRepeatLine className="text-base" />

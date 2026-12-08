@@ -463,7 +463,7 @@ export default function PrePostTestPage({ mode: propMode }) {
                   </div>
                   <div>
                     <h2 className="text-lg sm:text-xl font-bold text-slate-900">
-                      O'sish va Dinamika Tahlili (PhD Experiment: Learning Gain)
+                      O'sish va Dinamika Tahlili (Learning Gain)
                     </h2>
                     <p className="text-xs text-slate-500">
                       Pre-test (boshlang'ich) vs Post-test (yakuniy) ilmiy taqqoslovi
@@ -918,7 +918,7 @@ export default function PrePostTestPage({ mode: propMode }) {
   // VIEW: PRE-TEST INTRO / LOBBY SCREEN (If not yet started)
   // ══════════════════════════════════════════════════════════════
   if (!testStarted) {
-    const specName = testData?.specialty_name || user?.specialty_name || "Tibbiyot yo'nalishi";
+    const specName = testData?.specialty_name || getLocalized(user?.specialty, 'name') || user?.specialty?.name || "Tibbiyot yo'nalishi";
 
     return (
       <Layout>
@@ -1138,7 +1138,7 @@ export default function PrePostTestPage({ mode: propMode }) {
               <span>Bajarilish: {progressPct}%</span>
               <span>{answeredCount} / {totalQuestions} savol</span>
             </div>
-            <Progress value={progressPct} tone="blue" height="h-2" />
+            <Progress value={progressPct} tone="bg-blue-600" height="h-2" />
           </div>
         </div>
 
@@ -1231,7 +1231,7 @@ export default function PrePostTestPage({ mode: propMode }) {
 
             {/* Keyboard hint toolbar */}
             <div className="hidden sm:flex items-center justify-between pt-2 text-[11px] text-slate-400 border-t border-slate-100">
-              <span>⌨️ Tugmalar: A, B, C, D — variantlar</span>
+              <span>Tugmalar: A, B, C, D — variantlar</span>
               <span>← / → — o'tish</span>
               <span>F — belgilash</span>
             </div>
@@ -1437,7 +1437,7 @@ export default function PrePostTestPage({ mode: propMode }) {
 
               {unansweredCount > 0 && (
                 <div className="p-3 rounded-xl bg-amber-50 border border-amber-200/80 text-xs text-amber-900 text-left">
-                  <span className="font-bold block mb-1">⚠️ Diqqat:</span>
+                  <span className="font-bold block mb-1">Diqqat:</span>
                   Siz {unansweredCount} ta savolga javob belgilamadingiz. Belgilanmagan savollarga 0 ball hisoblanadi.
                 </div>
               )}

@@ -1,6 +1,6 @@
 // Umumiy premium UI bo'laklari: sarlavha, stat-tile, grafiklar, badge'lar, bo'sh holat.
 import { useLanguage } from '../contexts/LanguageContext';
-import { RiInboxLine } from 'react-icons/ri';
+import { RiInboxLine, RiStethoscopeLine, RiGroupLine } from 'react-icons/ri';
 import { PASS_THRESHOLD } from '../lib/constants';
 
 /* ── Score helpers ─────────────────────────────────────────── */
@@ -139,12 +139,32 @@ export function NoSpecialtyBanner({ user, onChoose }) {
   if (!user || user.role !== 'student' || user.specialty?.id || user.specialty_id) return null;
   return (
     <div className="card-standard p-5 border-amber-200 bg-amber-50/60 flex flex-col sm:flex-row sm:items-center gap-4">
-      <div className="w-11 h-11 rounded-2xl bg-white text-amber-600 border border-amber-200 flex items-center justify-center shrink-0 text-xl">🩺</div>
+      <div className="w-11 h-11 rounded-xl bg-white text-amber-700 border border-amber-200 flex items-center justify-center shrink-0">
+        <RiStethoscopeLine className="text-xl" />
+      </div>
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-extrabold text-slate-900">{t('enroll_no_specialty_title')}</p>
+        <p className="text-sm font-bold text-slate-900">{t('enroll_no_specialty_title')}</p>
         <p className="text-xs text-slate-600 font-medium mt-0.5">{t('enroll_no_specialty_desc')}</p>
       </div>
-      <button onClick={onChoose} className="btn-primary shrink-0">{t('enroll_choose_specialty')} →</button>
+      <button onClick={onChoose} className="btn-primary shrink-0">{t('enroll_choose_specialty')}</button>
+    </div>
+  );
+}
+
+/* ── "Guruh tanlanmagan" banner (talaba) ──────────────────── */
+export function NoGroupBanner({ user, onChoose }) {
+  const { t } = useLanguage();
+  if (!user || user.role !== 'student' || user.group?.id || user.group_id) return null;
+  return (
+    <div className="card-standard p-5 border-indigo-200 bg-indigo-50/50 flex flex-col sm:flex-row sm:items-center gap-4">
+      <div className="w-11 h-11 rounded-xl bg-white text-indigo-700 border border-indigo-200 flex items-center justify-center shrink-0">
+        <RiGroupLine className="text-xl" />
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-bold text-slate-900">{t('student_no_group_title') || "Guruh tanlanmagan"}</p>
+        <p className="text-xs text-slate-600 font-medium mt-0.5">{t('student_no_group_desc') || "O'qituvchingiz sizni ko'rishi va natijalaringizni baholashi uchun profilingizdan guruhingizni tanlang."}</p>
+      </div>
+      <button onClick={onChoose} className="btn-primary shrink-0">{t('student_choose_group') || "Guruhni tanlash"}</button>
     </div>
   );
 }
@@ -165,17 +185,17 @@ export function Progress({ value = 0, tone, className = '', height = 'h-2' }) {
 }
 
 /* ── Avatar ────────────────────────────────────────────────── */
-const AVATAR_GRADIENTS = [
-  'from-blue-600 to-indigo-600', 'from-emerald-600 to-teal-500', 'from-violet-600 to-fuchsia-500',
-  'from-amber-500 to-orange-500', 'from-cyan-600 to-sky-500', 'from-rose-500 to-pink-500',
+const AVATAR_TONES = [
+  'bg-blue-700', 'bg-teal-700', 'bg-slate-800',
+  'bg-indigo-700', 'bg-emerald-700', 'bg-cyan-700',
 ];
 export function Avatar({ name = '', size = 'w-9 h-9 text-xs', className = '', seed }) {
   const key = (seed ?? name).toString();
   let h = 0;
   for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) % 9973;
-  const g = AVATAR_GRADIENTS[h % AVATAR_GRADIENTS.length];
+  const g = AVATAR_TONES[h % AVATAR_TONES.length];
   return (
-    <div className={`${size} rounded-xl bg-gradient-to-tr ${g} text-white font-black flex items-center justify-center shrink-0 shadow-sm ${className}`}>
+    <div className={`${size} rounded-xl ${g} text-white font-bold flex items-center justify-center shrink-0 ${className}`}>
       {name?.trim()?.[0]?.toUpperCase() || '?'}
     </div>
   );
